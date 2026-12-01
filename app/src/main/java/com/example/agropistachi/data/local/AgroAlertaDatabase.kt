@@ -10,9 +10,10 @@ import androidx.room.RoomDatabase
         TelemetryEntity::class,
         ActuatorEntity::class,
         AlertEntity::class,
-        EventLogEntity::class
+        EventLogEntity::class,
+        UserEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AgroAlertaDatabase : RoomDatabase() {
@@ -21,6 +22,7 @@ abstract class AgroAlertaDatabase : RoomDatabase() {
     abstract fun actuatorDao(): ActuatorDao
     abstract fun alertDao(): AlertDao
     abstract fun eventLogDao(): EventLogDao
+    abstract fun userDao(): UserDao
 
     companion object {
         @Volatile
@@ -32,7 +34,9 @@ abstract class AgroAlertaDatabase : RoomDatabase() {
                     context.applicationContext,
                     AgroAlertaDatabase::class.java,
                     "agroalerta_database.db"
-                ).build()
+                )
+                .fallbackToDestructiveMigration(true)
+                .build()
                 INSTANCE = instance
                 instance
             }

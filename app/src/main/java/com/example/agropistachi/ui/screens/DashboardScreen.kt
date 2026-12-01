@@ -1,5 +1,9 @@
 package com.example.agropistachi.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Thermostat
@@ -31,10 +36,15 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +56,7 @@ import com.example.agropistachi.ui.AgroAlertaViewModel
 import com.example.agropistachi.ui.CuartelStatus
 import com.example.agropistachi.ui.components.MetricGaugeCard
 import com.example.agropistachi.ui.components.RoleBadge
+import java.util.Locale
 
 @Composable
 fun DashboardScreen(
@@ -55,13 +66,66 @@ fun DashboardScreen(
     val cuartelesStatus by viewModel.cuartelesStatus.collectAsState()
     val userRole by viewModel.currentUserRole.collectAsState()
     val activeAlerts by viewModel.activeAlerts.collectAsState()
+    val isSimulating by viewModel.isSimulatingTelemetry.collectAsState()
+    var visible by remember { mutableStateOf(false) }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    LaunchedEffect(Unit) {
+        visible = true
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(animationSpec = tween(500)) + slideInVertically(animationSpec = tween(500), initialOffsetY = { 80 })
     ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+        // IoT Simulator Control Card (Room <-> Retrofit)
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = if (isSimulating) Color(0xFFE8F5E9) else MaterialTheme.colorScheme.surfaceVariant),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.CellTower,
+                                contentDescription = null,
+                                tint = if (isSimulating) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Simulador IoT de Sensores",
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSimulating) Color(0xFF1B5E20) else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (isSimulating) "Activo: Generando telemetría (Room ↔ Retrofit)" else "Inactivo: Pulse para iniciar simulación en vivo",
+                                    fontSize = 11.sp,
+                                    color = if (isSimulating) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Switch(
+                            checked = isSimulating,
+                            onCheckedChange = { viewModel.toggleTelemetrySimulation() }
+                        )
+                    }
+                }
+            }
+        }
+
         // Executive / Field Banner
         item {
             ElevatedCard(
@@ -158,6 +222,7 @@ fun DashboardScreen(
                 onClick = { onSelectCuartel(item.cuartel.id) }
             )
         }
+      }
     }
 }
 
@@ -255,7 +320,7 @@ fun CuartelCard(
             ) {
                 MetricGaugeCard(
                     title = "Humedad Suelo",
-                    valueString = "${telemetry?.soilHumidityPercent?.toInt() ?: 0}",
+                    valueString = String.format(Locale.getDefault(), "%.3f", telemetry?.soilHumidityPercent ?: 0.0),
                     progress = ((telemetry?.soilHumidityPercent ?: 0.0) / 100.0).toFloat(),
                     unit = "%",
                     barColor = Color(0xFF0288D1),
@@ -264,7 +329,7 @@ fun CuartelCard(
 
                 MetricGaugeCard(
                     title = "Temperatura",
-                    valueString = String.format("%.1f", temp),
+                    valueString = String.format(Locale.getDefault(), "%.3f", temp),
                     progress = (((temp + 5) / 40.0)).toFloat(),
                     unit = "°C",
                     barColor = if (isFrostRisk) Color(0xFFD32F2F) else Color(0xFF2E7D32),
@@ -273,7 +338,7 @@ fun CuartelCard(
 
                 MetricGaugeCard(
                     title = "Estanque Agua",
-                    valueString = "${telemetry?.tankLevelPercent?.toInt() ?: 0}",
+                    valueString = String.format(Locale.getDefault(), "%.1f", telemetry?.tankLevelPercent ?: 0.0),
                     progress = ((telemetry?.tankLevelPercent ?: 0.0) / 100.0).toFloat(),
                     unit = "%",
                     barColor = if ((telemetry?.tankLevelPercent ?: 0.0) < 20) Color(0xFFE65100) else Color(0xFF00796B),
@@ -298,7 +363,7 @@ fun CuartelCard(
                 }
 
                 Text(
-                    text = "Caudal: ${telemetry?.flowRateLps ?: 0.0} L/s",
+                    text = "Caudal: ${String.format(Locale.getDefault(), "%.1f", telemetry?.flowRateLps ?: 0.0)} L/s",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium

@@ -6,18 +6,25 @@ import com.example.agropistachi.data.local.AgroAlertaDatabase
 import com.example.agropistachi.data.local.AlertEntity
 import com.example.agropistachi.data.local.EventLogEntity
 import com.example.agropistachi.data.local.TelemetryEntity
+import com.example.agropistachi.data.local.UserEntity
 import com.example.agropistachi.data.model.Cuartel
 import com.example.agropistachi.data.model.UserRole
 import com.example.agropistachi.data.remote.ActuatorControlRequest
 import com.example.agropistachi.data.remote.AgroAlertaApiService
 import com.example.agropistachi.data.remote.RetrofitClient
 import com.example.agropistachi.notification.NotificationHelper
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
+import kotlin.random.Random
 
 class AgroAlertaRepository(private val context: Context) {
 
@@ -26,6 +33,7 @@ class AgroAlertaRepository(private val context: Context) {
     private val actuatorDao = db.actuatorDao()
     private val alertDao = db.alertDao()
     private val eventLogDao = db.eventLogDao()
+    private val userDao = db.userDao()
     private val apiService: AgroAlertaApiService = RetrofitClient.apiService
     private val notificationHelper = NotificationHelper(context)
 
@@ -199,5 +207,82 @@ class AgroAlertaRepository(private val context: Context) {
                 timestamp = System.currentTimeMillis()
             )
         )
+    }
+
+    suspend fun seedDefaultUsersIfNeeded() = withContext(Dispatchers.IO) {
+        if (userDao.getUserCount() == 0) {
+            val defaultUsers = listOf(
+                UserEntity("supervisor", "1234", "SUPERVISOR", "Carlos Supervisor", "carlos.supervisor@agricolafrutis.cl", "+56911111111"),
+                UserEntity("tecnico", "1234", "TECNICO", "Esteban Técnico Terreno", "esteban.tecnico@agricolafrutis.cl", "+56922222222"),
+                UserEntity("gerencia", "1234", "GERENCIA", "Marcela Gerente Explotación", "marcela.gerencia@agricolafrutis.cl", "+56933333333"),
+                UserEntity("asti", "1234", "ASTI_TEAM", "Equipo Soporte ASTI IoT", "soporte@asti.cl", "+56944444444")
+            )
+            defaultUsers.forEach { userDao.insertUser(it) }
+        }
+    }
+
+    suspend fun login(username: String, password: String): UserEntity? = withContext(Dispatchers.IO) {
+        seedDefaultUsersIfNeeded()
+        userDao.login(username.trim(), password.trim())
+    }
+
+    suspend fun updateUser(user: UserEntity) = withContext(Dispatchers.IO) {
+        userDao.insertUser(user)
+    }
+
+    private var simulationJob: Job? = null
+    private val _isSimulatingTelemetry = MutableStateFlow(false)
+    val isSimulatingTelemetry: StateFlow<Boolean> = _isSimulatingTelemetry.asStateFlow()
+
+    fun toggleTelemetrySimulation(enabled: Boolean) {
+        _isSimulatingTelemetry.value = enabled
+        if (enabled) {
+            simulationJob = CoroutineScope(Dispatchers.IO).launch {
+                while (_isSimulatingTelemetry.value) {
+                    delay(5000)
+                    try {
+                        val now = System.currentTimeMillis()
+                        cuarteles.forEach { cuartel ->
+                            val current = telemetryDao.getTelemetryForCuartel(cuartel.id) ?: TelemetryEntity(
+                                cuartelId = cuartel.id,
+                                soilHumidityPercent = 20.0,
+                                temperatureCelsius = 2.0,
+                                relativeHumidityPercent = 80.0,
+                                solarRadiationWM2 = 150.0,
+                                tankLevelPercent = 50.0,
+                                flowRateLps = 10.0
+                            )
+
+                            val newSoilHum = (current.soilHumidityPercent + Random.nextDouble(-0.8, 0.8)).coerceIn(15.0, 45.0)
+                            val newTemp = (current.temperatureCelsius + Random.nextDouble(-0.3, 0.3)).coerceIn(-2.0, 25.0)
+                            val newTank = (current.tankLevelPercent + Random.nextDouble(-1.2, 1.2)).coerceIn(30.0, 95.0)
+                            val newRelHum = (current.relativeHumidityPercent + Random.nextDouble(-0.6, 0.6)).coerceIn(55.0, 95.0)
+                            val newSolar = (current.solarRadiationWM2 + Random.nextDouble(-15.0, 15.0)).coerceIn(80.0, 800.0)
+                            val newFlow = (current.flowRateLps + Random.nextDouble(-0.5, 0.5)).coerceIn(2.0, 25.0)
+
+                            val updatedTelemetry = current.copy(
+                                soilHumidityPercent = newSoilHum,
+                                temperatureCelsius = newTemp,
+                                relativeHumidityPercent = newRelHum,
+                                solarRadiationWM2 = newSolar,
+                                tankLevelPercent = newTank,
+                                flowRateLps = newFlow,
+                                lastUpdatedTimestamp = now
+                            )
+                            telemetryDao.insertOrUpdate(updatedTelemetry)
+                        }
+
+                        if (_isOnline.value) {
+                            try {
+                                apiService.getLatestTelemetryAndAlerts()
+                            } catch (_: Exception) {}
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+        } else {
+            simulationJob?.cancel()
+            simulationJob = null
+        }
     }
 }

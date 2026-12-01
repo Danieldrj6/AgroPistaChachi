@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.agropistachi.ui.AgroAlertaViewModel
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,14 +129,14 @@ fun TelemetryDetailScreen(
                 ) {
                     SensorMetricCard(
                         title = "Humedad Suelo",
-                        value = "${telemetry?.soilHumidityPercent ?: 0.0}%",
+                        value = "${String.format(Locale.getDefault(), "%.3f", telemetry?.soilHumidityPercent ?: 0.0)}%",
                         icon = Icons.Default.WaterDrop,
                         color = Color(0xFF0288D1),
                         modifier = Modifier.weight(1f)
                     )
                     SensorMetricCard(
                         title = "Temperatura",
-                        value = "${telemetry?.temperatureCelsius ?: 0.0} °C",
+                        value = "${String.format(Locale.getDefault(), "%.3f", telemetry?.temperatureCelsius ?: 0.0)} °C",
                         icon = Icons.Default.Thermostat,
                         color = if ((telemetry?.temperatureCelsius ?: 0.0) <= 0) Color(0xFFD32F2F) else Color(0xFF2E7D32),
                         modifier = Modifier.weight(1f)
@@ -150,14 +151,14 @@ fun TelemetryDetailScreen(
                 ) {
                     SensorMetricCard(
                         title = "Humedad Relativa",
-                        value = "${telemetry?.relativeHumidityPercent ?: 0.0}%",
+                        value = "${String.format(Locale.getDefault(), "%.3f", telemetry?.relativeHumidityPercent ?: 0.0)}%",
                         icon = Icons.Default.Opacity,
                         color = Color(0xFF1976D2),
                         modifier = Modifier.weight(1f)
                     )
                     SensorMetricCard(
                         title = "Radiación Solar",
-                        value = "${telemetry?.solarRadiationWM2 ?: 0.0} W/m²",
+                        value = "${String.format(Locale.getDefault(), "%.3f", telemetry?.solarRadiationWM2 ?: 0.0)} W/m²",
                         icon = Icons.Default.LightMode,
                         color = Color(0xFFF57C00),
                         modifier = Modifier.weight(1f)
@@ -172,14 +173,14 @@ fun TelemetryDetailScreen(
                 ) {
                     SensorMetricCard(
                         title = "Nivel Estanque",
-                        value = "${telemetry?.tankLevelPercent ?: 0.0}%",
+                        value = "${String.format(Locale.getDefault(), "%.1f", telemetry?.tankLevelPercent ?: 0.0)}%",
                         icon = Icons.Default.Water,
                         color = Color(0xFF00796B),
                         modifier = Modifier.weight(1f)
                     )
                     SensorMetricCard(
                         title = "Caudal de Riego",
-                        value = "${telemetry?.flowRateLps ?: 0.0} L/s",
+                        value = "${String.format(Locale.getDefault(), "%.1f", telemetry?.flowRateLps ?: 0.0)} L/s",
                         icon = Icons.Default.Speed,
                         color = Color(0xFF5D4037),
                         modifier = Modifier.weight(1f)

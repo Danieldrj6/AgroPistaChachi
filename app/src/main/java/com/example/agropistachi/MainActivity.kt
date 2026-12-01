@@ -8,10 +8,13 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -31,8 +34,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,9 +48,11 @@ import com.example.agropistachi.ui.components.ConnectionPill
 import com.example.agropistachi.ui.screens.AlertsScreen
 import com.example.agropistachi.ui.screens.DashboardScreen
 import com.example.agropistachi.ui.screens.EventHistoryScreen
-import com.example.agropistachi.ui.screens.SettingsScreen
+import com.example.agropistachi.ui.screens.LoginScreen
+import com.example.agropistachi.ui.screens.ProfileScreen
 import com.example.agropistachi.ui.screens.TelemetryDetailScreen
 import com.example.agropistachi.ui.theme.AgropistachiTheme
+import kotlinx.coroutines.CoroutineScope
 
 class MainActivity : ComponentActivity() {
 
@@ -55,7 +63,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AgropistachiTheme {
-                MainApp(viewModel = viewModel)
+                val currentUser by viewModel.currentUser.collectAsState()
+                if (currentUser == null) {
+                    LoginScreen(viewModel = viewModel)
+                } else {
+                    MainApp(viewModel = viewModel)
+                }
             }
         }
     }
@@ -65,6 +78,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainApp(viewModel: AgroAlertaViewModel) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(pageCount = { 4 })
+    val coroutineScope = rememberCoroutineScope()
     val selectedCuartelId by viewModel.selectedCuartelId.collectAsState()
     val isOnline by viewModel.isOnline.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
@@ -77,6 +92,14 @@ fun MainApp(viewModel: AgroAlertaViewModel) {
         userMessage?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.clearUserMessage()
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            if (selectedTab != page) {
+                selectedTab = page
+            }
         }
     }
 
@@ -113,14 +136,24 @@ fun MainApp(viewModel: AgroAlertaViewModel) {
                 NavigationBar {
                     NavigationBarItem(
                         selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
+                        onClick = {
+                            selectedTab = 0
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(0)
+                            }
+                        },
                         icon = { Icon(imageVector = Icons.Default.Dashboard, contentDescription = "Dashboard") },
                         label = { Text("Dashboard") }
                     )
 
                     NavigationBarItem(
                         selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
+                        onClick = {
+                            selectedTab = 1
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(1)
+                            }
+                        },
                         icon = {
                             if (activeAlerts.isNotEmpty()) {
                                 BadgedBox(
@@ -137,34 +170,45 @@ fun MainApp(viewModel: AgroAlertaViewModel) {
 
                     NavigationBarItem(
                         selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
+                        onClick = {
+                            selectedTab = 2
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(2)
+                            }
+                        },
                         icon = { Icon(imageVector = Icons.Default.History, contentDescription = "Historial") },
                         label = { Text("Historial") }
                     )
 
                     NavigationBarItem(
                         selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
-                        icon = { Icon(imageVector = Icons.Default.Settings, contentDescription = "Ajustes") },
-                        label = { Text("Ajustes") }
+                        onClick = {
+                            selectedTab = 3
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(3)
+                            }
+                        },
+                        icon = { Icon(imageVector = Icons.Default.Person, contentDescription = "Perfil") },
+                        label = { Text("Perfil") }
                     )
                 }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { innerPadding ->
-            Box(
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-            ) {
-                when (selectedTab) {
+            ) { page ->
+                when (page) {
                     0 -> DashboardScreen(
                         viewModel = viewModel,
                         onSelectCuartel = { id -> viewModel.selectCuartel(id) }
                     )
                     1 -> AlertsScreen(viewModel = viewModel)
                     2 -> EventHistoryScreen(viewModel = viewModel)
-                    3 -> SettingsScreen(viewModel = viewModel)
+                    3 -> ProfileScreen(viewModel = viewModel)
                 }
             }
         }

@@ -45,3 +45,13 @@ data class EventLogEntity(
     val cuartelId: String,
     val timestamp: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "users")
+data class UserEntity(
+    @PrimaryKey val username: String,
+    val password: String,
+    val roleName: String,     // SUPERVISOR, TECNICO, GERENCIA, ASTI_TEAM
+    val fullName: String,
+    val email: String,
+    val phone: String
+)

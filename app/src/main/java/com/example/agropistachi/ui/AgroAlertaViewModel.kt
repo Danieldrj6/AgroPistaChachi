@@ -7,6 +7,7 @@ import com.example.agropistachi.data.local.ActuatorEntity
 import com.example.agropistachi.data.local.AlertEntity
 import com.example.agropistachi.data.local.EventLogEntity
 import com.example.agropistachi.data.local.TelemetryEntity
+import com.example.agropistachi.data.local.UserEntity
 import com.example.agropistachi.data.model.Cuartel
 import com.example.agropistachi.data.model.UserRole
 import com.example.agropistachi.data.repository.AgroAlertaRepository
@@ -29,6 +30,9 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
 
     private val repository = AgroAlertaRepository(application)
 
+    private val _currentUser = MutableStateFlow<UserEntity?>(null)
+    val currentUser: StateFlow<UserEntity?> = _currentUser.asStateFlow()
+
     private val _currentUserRole = MutableStateFlow(UserRole.SUPERVISOR)
     val currentUserRole: StateFlow<UserRole> = _currentUserRole.asStateFlow()
 
@@ -40,6 +44,7 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
 
     val isOnline: StateFlow<Boolean> = repository.isOnline
     val isSyncing: StateFlow<Boolean> = repository.isSyncing
+    val isSimulatingTelemetry: StateFlow<Boolean> = repository.isSimulatingTelemetry
     val activeAlerts: StateFlow<List<AlertEntity>> = repository.activeAlerts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val allAlerts: StateFlow<List<AlertEntity>> = repository.allAlerts
@@ -67,8 +72,51 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
+        viewModelScope.launch {
+            repository.seedDefaultUsersIfNeeded()
+        }
         // Initial sync to populate Room database with initial readings & alerts
         syncData()
+    }
+
+    fun login(username: String, password: String, onResult: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            val user = repository.login(username, password)
+            if (user != null) {
+                _currentUser.value = user
+                val role = try {
+                    UserRole.valueOf(user.roleName)
+                } catch (_: Exception) {
+                    UserRole.SUPERVISOR
+                }
+                _currentUserRole.value = role
+                repository.logEvent(role.displayName, "Usuario ${user.fullName} (${user.username}) inició sesión")
+                onResult(true, null)
+            } else {
+                onResult(false, "Credenciales incorrectas. Pruebe usuario y contraseña válidos.")
+            }
+        }
+    }
+
+    fun logout() {
+        val user = _currentUser.value
+        viewModelScope.launch {
+            if (user != null) {
+                repository.logEvent(user.fullName, "Cerró sesión")
+            }
+            _currentUser.value = null
+            _userMessage.value = "Sesión cerrada correctamente"
+        }
+    }
+
+    fun updateProfile(fullName: String, email: String, phone: String) {
+        val current = _currentUser.value ?: return
+        viewModelScope.launch {
+            val updated = current.copy(fullName = fullName, email = email, phone = phone)
+            repository.updateUser(updated)
+            _currentUser.value = updated
+            _userMessage.value = "Perfil actualizado en SQLite (Room)"
+        }
     }
 
     fun setRole(role: UserRole) {
@@ -81,6 +129,12 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
     fun setOnlineMode(online: Boolean) {
         repository.setOnlineMode(online)
         _userMessage.value = if (online) "Conectado a Red (Online)" else "Modo Terreno Intermitente (Offline)"
+    }
+
+    fun toggleTelemetrySimulation() {
+        val newState = !isSimulatingTelemetry.value
+        repository.toggleTelemetrySimulation(newState)
+        _userMessage.value = if (newState) "📡 Simulador IoT activado (Room ↔ Retrofit)" else "Simulador IoT detenido"
     }
 
     fun selectCuartel(cuartelId: String?) {

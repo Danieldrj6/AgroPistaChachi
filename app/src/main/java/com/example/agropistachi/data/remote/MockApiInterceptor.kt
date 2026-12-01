@@ -2,9 +2,11 @@ package com.example.agropistachi.data.remote
 
 import okhttp3.Interceptor
 import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import com.google.gson.Gson
 
 class MockApiInterceptor : Interceptor {
@@ -13,7 +15,7 @@ class MockApiInterceptor : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val url = request.url().toString()
+        val url = request.url.toString()
 
         // Simulate network latency (200ms)
         try { Thread.sleep(200) } catch (_: Exception) {}
@@ -80,8 +82,8 @@ class MockApiInterceptor : Interceptor {
             else -> "{}"
         }
 
-        val mediaType = MediaType.parse("application/json")
-        val responseBody = ResponseBody.create(mediaType, jsonResponse)
+        val mediaType = "application/json".toMediaType()
+        val responseBody = jsonResponse.toResponseBody(mediaType)
 
         return Response.Builder()
             .request(request)
