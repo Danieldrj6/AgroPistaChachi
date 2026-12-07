@@ -52,7 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.agropistachi.data.local.AlertEntity
+import com.example.agropistachi.data.model.UserRole
 import com.example.agropistachi.ui.AgroAlertaViewModel
+import com.example.agropistachi.ui.components.RoleBadge
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -78,6 +80,40 @@ fun AlertsScreen(viewModel: AgroAlertaViewModel) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+        // Role Header Banner
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Gestión de Alertas · ${userRole.displayName}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = when(userRole) {
+                                UserRole.SUPERVISOR -> "Atención y reacción rápida a parámetros críticos en terreno"
+                                UserRole.TECNICO -> "Diagnóstico, calibración y resolución de errores de sensores"
+                                UserRole.GERENCIA -> "Resumen ejecutivo e historial de incidencias del predio"
+                                UserRole.ASTI_TEAM -> "Auditoría de eventos SCADA y simulación IoT"
+                            },
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        )
+                    }
+                    RoleBadge(role = userRole)
+                }
+            }
+        }
         // Top Simulation Panel (for academic MVP demonstration and on-device test)
         item {
             ElevatedCard(

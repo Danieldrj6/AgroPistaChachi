@@ -26,6 +26,54 @@ data class CuartelStatus(
     val activeAlertsCount: Int
 )
 
+data class ExecutiveSummary(
+    val totalCuarteles: Int = 0,
+    val totalHectares: Double = 0.0,
+    val avgSoilHumidity: Double = 0.0,
+    val avgTemperature: Double = 0.0,
+    val avgTankLevel: Double = 0.0,
+    val totalFlowRate: Double = 0.0,
+    val activeAlertsCount: Int = 0,
+    val totalActuatorsActive: Int = 0
+)
+
+data class SensorHealth(
+    val sensorName: String,
+    val isOk: Boolean,
+    val statusText: String,
+    val valueText: String
+)
+
+fun CuartelStatus.getSensorHealthList(): List<SensorHealth> {
+    val t = telemetry
+    return listOf(
+        SensorHealth(
+            sensorName = "Humedad de Suelo",
+            isOk = t != null && t.soilHumidityPercent >= 15.0,
+            statusText = if (t == null) "Sin Lectura" else if (t.soilHumidityPercent < 15.0) "Alerta: Suelo Seco" else "Operativo · En Rango",
+            valueText = if (t != null) String.format(java.util.Locale.getDefault(), "%.1f%%", t.soilHumidityPercent) else "--"
+        ),
+        SensorHealth(
+            sensorName = "Termómetro de Terreno",
+            isOk = t != null && t.temperatureCelsius > 0.0,
+            statusText = if (t == null) "Sin Lectura" else if (t.temperatureCelsius <= 0.0) "Alerta: Riesgo Helada" else "Operativo · Temp OK",
+            valueText = if (t != null) String.format(java.util.Locale.getDefault(), "%.1f °C", t.temperatureCelsius) else "--"
+        ),
+        SensorHealth(
+            sensorName = "Nivel Estanque Agua",
+            isOk = t != null && t.tankLevelPercent >= 20.0,
+            statusText = if (t == null) "Sin Lectura" else if (t.tankLevelPercent < 20.0) "Alerta: Nivel Crítico < 20%" else "Operativo · Reserva Estanque",
+            valueText = if (t != null) String.format(java.util.Locale.getDefault(), "%.1f%%", t.tankLevelPercent) else "--"
+        ),
+        SensorHealth(
+            sensorName = "Caudalímetro Riego",
+            isOk = t != null && (actuator?.bombaImpulsionActive != true || t.flowRateLps > 1.0),
+            statusText = if (t == null) "Sin Lectura" else if (actuator?.bombaImpulsionActive == true && t.flowRateLps <= 1.0) "Error: Posible Fuga / Obstrucción" else "Operativo · Caudal Estable",
+            valueText = if (t != null) String.format(java.util.Locale.getDefault(), "%.1f L/s", t.flowRateLps) else "--"
+        )
+    )
+}
+
 class AgroAlertaViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AgroAlertaRepository(application)
@@ -70,6 +118,38 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val executiveSummary: StateFlow<ExecutiveSummary> = combine(
+        cuartelesStatus,
+        activeAlerts
+    ) { statusList, alerts ->
+        if (statusList.isEmpty()) {
+            ExecutiveSummary()
+        } else {
+            val count = statusList.size
+            val hectares = statusList.sumOf { it.cuartel.areaHectares }
+            val telemetries = statusList.mapNotNull { it.telemetry }
+            val avgHum = if (telemetries.isNotEmpty()) telemetries.map { it.soilHumidityPercent }.average() else 0.0
+            val avgTemp = if (telemetries.isNotEmpty()) telemetries.map { it.temperatureCelsius }.average() else 0.0
+            val avgTank = if (telemetries.isNotEmpty()) telemetries.map { it.tankLevelPercent }.average() else 0.0
+            val totalFlow = telemetries.sumOf { it.flowRateLps }
+            val totalActuators = statusList.sumOf { s ->
+                (if (s.actuator?.electrovalvulaOpen == true) 1 else 0) +
+                (if (s.actuator?.bombaImpulsionActive == true) 1 else 0) +
+                (if (s.actuator?.sistemaAntiHeladasActive == true) 1 else 0)
+            }
+            ExecutiveSummary(
+                totalCuarteles = count,
+                totalHectares = hectares,
+                avgSoilHumidity = avgHum,
+                avgTemperature = avgTemp,
+                avgTankLevel = avgTank,
+                totalFlowRate = totalFlow,
+                activeAlertsCount = alerts.size,
+                totalActuatorsActive = totalActuators
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExecutiveSummary())
 
     init {
         viewModelScope.launch {

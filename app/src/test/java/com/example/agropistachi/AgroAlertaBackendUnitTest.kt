@@ -17,12 +17,15 @@ class AgroAlertaBackendUnitTest {
     fun testUserRolesDefinitions() {
         val supervisor = UserRole.SUPERVISOR
         assertEquals("Supervisor Agrícola", supervisor.displayName)
+        assertTrue(supervisor.description.contains("sensores y actuadores"))
 
         val tecnico = UserRole.TECNICO
         assertEquals("Técnico Mantenimiento", tecnico.displayName)
+        assertTrue(tecnico.description.contains("sensores, diagnósticos y errores"))
 
         val gerencia = UserRole.GERENCIA
         assertEquals("Gerencia Explotación", gerencia.displayName)
+        assertTrue(gerencia.description.contains("Resumen ejecutivo"))
 
         val asti = UserRole.ASTI_TEAM
         assertEquals("Equipo Técnico ASTI", asti.displayName)

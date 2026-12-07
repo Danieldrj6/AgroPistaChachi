@@ -1,10 +1,10 @@
 package com.example.agropistachi.data.model
 
 enum class UserRole(val displayName: String, val description: String) {
-    SUPERVISOR("Supervisor Agrícola", "Monitoreo general y reacción inmediata ante alertas"),
-    TECNICO("Técnico Mantenimiento", "Supervisión técnica de sensores y actuadores en terreno"),
-    GERENCIA("Gerencia Explotación", "Visión ejecutiva del predio y métricas consolidadas"),
-    ASTI_TEAM("Equipo Técnico ASTI", "Soporte, configuración IoT y telemetría remota")
+    SUPERVISOR("Supervisor Agrícola", "Parámetros de sensores y actuadores en terreno"),
+    TECNICO("Técnico Mantenimiento", "Estado de sensores, diagnósticos y errores"),
+    GERENCIA("Gerencia Explotación", "Resumen ejecutivo de datos y métricas consolidadas"),
+    ASTI_TEAM("Equipo Técnico ASTI", "Acceso global a telemetría y configuración IoT")
 }
 
 data class Cuartel(
