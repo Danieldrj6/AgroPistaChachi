@@ -270,6 +270,12 @@ class AgroAlertaRepository(private val context: Context) {
                                 lastUpdatedTimestamp = now
                             )
                             telemetryDao.insertOrUpdate(updatedTelemetry)
+
+                            // Save telemetry to Room (updates UI in real-time)
+                            telemetryDao.insertOrUpdate(updatedTelemetry)
+
+                            // Check and trigger notifications ONLY for critical alerts
+                            checkAndNotifyCriticalThresholds(cuartel.id, cuartel.name, updatedTelemetry)
                         }
 
                         if (_isOnline.value) {
@@ -283,6 +289,22 @@ class AgroAlertaRepository(private val context: Context) {
         } else {
             simulationJob?.cancel()
             simulationJob = null
+        }
+    }
+
+    private suspend fun checkAndNotifyCriticalThresholds(
+        cuartelId: String,
+        cuartelName: String,
+        telemetry: TelemetryEntity
+    ) {
+        // Frost critical alert
+        if (telemetry.temperatureCelsius <= 0.0) {
+            triggerSimulatedCriticalAlert("HELADA", cuartelId, cuartelName)
+        }
+
+        // Critical tank level alert
+        if (telemetry.tankLevelPercent < 20.0) {
+            triggerSimulatedCriticalAlert("ESTANQUE", cuartelId, cuartelName)
         }
     }
 }
