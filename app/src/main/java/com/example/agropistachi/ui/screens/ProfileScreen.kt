@@ -57,7 +57,6 @@ import com.example.agropistachi.ui.AgroAlertaViewModel
 @Composable
 fun ProfileScreen(viewModel: AgroAlertaViewModel) {
     val currentUser by viewModel.currentUser.collectAsState()
-    val currentRole by viewModel.currentUserRole.collectAsState()
     val isOnline by viewModel.isOnline.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
 
@@ -114,7 +113,7 @@ fun ProfileScreen(viewModel: AgroAlertaViewModel) {
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "@${currentUser?.username ?: "usuario"} • Rol: ${currentRole.displayName}",
+                                    text = "@${currentUser?.username ?: "usuario"}",
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.SemiBold
@@ -123,35 +122,6 @@ fun ProfileScreen(viewModel: AgroAlertaViewModel) {
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
-
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.AdminPanelSettings,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Permisos y Atribuciones del Rol",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = currentRole.description,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
 
                         Spacer(modifier = Modifier.height(16.dp))
 

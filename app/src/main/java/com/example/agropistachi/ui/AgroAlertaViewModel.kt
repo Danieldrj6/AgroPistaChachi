@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.agropistachi.data.local.ActuatorEntity
 import com.example.agropistachi.data.local.AlertEntity
+import com.example.agropistachi.data.local.AlertThresholdEntity
 import com.example.agropistachi.data.local.EventLogEntity
 import com.example.agropistachi.data.local.TelemetryEntity
 import com.example.agropistachi.data.local.UserEntity
@@ -93,6 +94,9 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
     val isOnline: StateFlow<Boolean> = repository.isOnline
     val isSyncing: StateFlow<Boolean> = repository.isSyncing
     val isSimulatingTelemetry: StateFlow<Boolean> = repository.isSimulatingTelemetry
+    val isNotificationsEnabled: StateFlow<Boolean> = repository.isNotificationsEnabled
+    val allThresholds: StateFlow<List<AlertThresholdEntity>> = repository.allThresholds
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val activeAlerts: StateFlow<List<AlertEntity>> = repository.activeAlerts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val allAlerts: StateFlow<List<AlertEntity>> = repository.allAlerts
@@ -154,9 +158,22 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
     init {
         viewModelScope.launch {
             repository.seedDefaultUsersIfNeeded()
+            repository.seedDefaultThresholdsIfNeeded()
         }
         // Initial sync to populate Room database with initial readings & alerts
         syncData()
+    }
+
+    fun updateThreshold(cuartelId: String, soil: Double, temp: Double, tank: Double) {
+        viewModelScope.launch {
+            repository.updateThreshold(cuartelId, soil, temp, tank)
+            _userMessage.value = "Umbrales actualizados para $cuartelId"
+        }
+    }
+
+    fun toggleNotifications(enabled: Boolean) {
+        repository.setNotificationsEnabled(enabled)
+        _userMessage.value = if (enabled) "🔔 Notificaciones push activadas" else "🔕 Notificaciones push desactivadas"
     }
 
     fun login(username: String, password: String, onResult: (Boolean, String?) -> Unit) {

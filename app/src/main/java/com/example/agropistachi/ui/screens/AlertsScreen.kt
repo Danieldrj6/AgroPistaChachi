@@ -80,40 +80,6 @@ fun AlertsScreen(viewModel: AgroAlertaViewModel) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        // Role Header Banner
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Gestión de Alertas · ${userRole.displayName}",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            text = when(userRole) {
-                                UserRole.SUPERVISOR -> "Atención y reacción rápida a parámetros críticos en terreno"
-                                UserRole.TECNICO -> "Diagnóstico, calibración y resolución de errores de sensores"
-                                UserRole.GERENCIA -> "Resumen ejecutivo e historial de incidencias del predio"
-                                UserRole.ASTI_TEAM -> "Auditoría de eventos SCADA y simulación IoT"
-                            },
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                    }
-                    RoleBadge(role = userRole)
-                }
-            }
-        }
         // Top Simulation Panel (for academic MVP demonstration and on-device test)
         item {
             ElevatedCard(
@@ -221,35 +187,6 @@ fun AlertsScreen(viewModel: AgroAlertaViewModel) {
                     alert = alert,
                     isActive = true,
                     onAcknowledge = { viewModel.acknowledgeAlert(alert) }
-                )
-            }
-        }
-
-        // All/Resolved Alerts Section
-        item {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Historial General de Alertas y Notificaciones",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        val resolvedAlerts = allAlerts.filter { it.isAcknowledged }
-        if (resolvedAlerts.isEmpty()) {
-            item {
-                Text(
-                    text = "Aún no hay registro de alertas atendidas.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            items(resolvedAlerts, key = { it.id }) { alert ->
-                AlertItemCard(
-                    alert = alert,
-                    isActive = false,
-                    onAcknowledge = {}
                 )
             }
         }

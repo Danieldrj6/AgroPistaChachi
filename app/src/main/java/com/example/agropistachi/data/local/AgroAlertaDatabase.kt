@@ -11,9 +11,10 @@ import androidx.room.RoomDatabase
         ActuatorEntity::class,
         AlertEntity::class,
         EventLogEntity::class,
-        UserEntity::class
+        UserEntity::class,
+        AlertThresholdEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AgroAlertaDatabase : RoomDatabase() {
@@ -23,6 +24,7 @@ abstract class AgroAlertaDatabase : RoomDatabase() {
     abstract fun alertDao(): AlertDao
     abstract fun eventLogDao(): EventLogDao
     abstract fun userDao(): UserDao
+    abstract fun alertThresholdDao(): AlertThresholdDao
 
     companion object {
         @Volatile

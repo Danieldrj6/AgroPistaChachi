@@ -81,3 +81,18 @@ interface UserDao {
     @Query("SELECT COUNT(*) FROM users")
     suspend fun getUserCount(): Int
 }
+
+@Dao
+interface AlertThresholdDao {
+    @Query("SELECT * FROM alert_thresholds")
+    fun getAllThresholds(): Flow<List<AlertThresholdEntity>>
+
+    @Query("SELECT * FROM alert_thresholds WHERE cuartelId = :cuartelId")
+    suspend fun getThresholdForCuartel(cuartelId: String): AlertThresholdEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdateThreshold(threshold: AlertThresholdEntity)
+
+    @Query("SELECT COUNT(*) FROM alert_thresholds")
+    suspend fun getThresholdCount(): Int
+}

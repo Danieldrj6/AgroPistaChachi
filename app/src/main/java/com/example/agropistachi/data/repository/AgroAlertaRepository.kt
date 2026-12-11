@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.agropistachi.data.local.ActuatorEntity
 import com.example.agropistachi.data.local.AgroAlertaDatabase
 import com.example.agropistachi.data.local.AlertEntity
+import com.example.agropistachi.data.local.AlertThresholdEntity
 import com.example.agropistachi.data.local.EventLogEntity
 import com.example.agropistachi.data.local.TelemetryEntity
 import com.example.agropistachi.data.local.UserEntity
@@ -34,8 +35,11 @@ class AgroAlertaRepository(private val context: Context) {
     private val alertDao = db.alertDao()
     private val eventLogDao = db.eventLogDao()
     private val userDao = db.userDao()
+    private val thresholdDao = db.alertThresholdDao()
     private val apiService: AgroAlertaApiService = RetrofitClient.apiService
     private val notificationHelper = NotificationHelper(context)
+
+    val allThresholds: Flow<List<AlertThresholdEntity>> = thresholdDao.getAllThresholds()
 
     // Predefined cuarteles for Agrícola FRUTIS (Buin)
     val cuarteles = listOf(
@@ -50,6 +54,13 @@ class AgroAlertaRepository(private val context: Context) {
 
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+
+    private val _isNotificationsEnabled = MutableStateFlow(true)
+    val isNotificationsEnabled: StateFlow<Boolean> = _isNotificationsEnabled.asStateFlow()
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        _isNotificationsEnabled.value = enabled
+    }
 
     val allTelemetry: Flow<List<TelemetryEntity>> = telemetryDao.getAllTelemetry()
     val allActuators: Flow<List<ActuatorEntity>> = actuatorDao.getAllActuators()
@@ -173,6 +184,12 @@ class AgroAlertaRepository(private val context: Context) {
         val updated = alert.copy(isAcknowledged = true, resolvedBy = userRole.displayName)
         alertDao.updateAlert(updated)
         logEvent(userRole.displayName, "Atendió y registró acción sobre la alerta: ${alert.message}", alert.cuartelId)
+
+        if (_isNotificationsEnabled.value) {
+            val title = "✅ Alerta Atendida: ${alert.cuartelName}"
+            val msg = "La incidencia (${alert.type}) ha sido atendida y resuelta por el rol: ${userRole.displayName}."
+            notificationHelper.showCriticalNotification(title, msg)
+        }
     }
 
     suspend fun triggerSimulatedCriticalAlert(type: String, cuartelId: String, cuartelName: String) = withContext(Dispatchers.IO) {
@@ -292,19 +309,116 @@ class AgroAlertaRepository(private val context: Context) {
         }
     }
 
+    suspend fun triggerSpecificCriticalAlert(type: String, cuartelId: String, cuartelName: String, detailMessage: String) = withContext(Dispatchers.IO) {
+        val title = when (type) {
+            "HELADA" -> "❄️ ALERTA DE HELADA: $cuartelName"
+            "ESTANQUE" -> "💧 ALERTA DE ESTANQUE: $cuartelName"
+            else -> "⚠️ ALERTA DE SUELO: $cuartelName"
+        }
+
+        val alertEntity = AlertEntity(
+            cuartelId = cuartelId,
+            cuartelName = cuartelName,
+            type = type,
+            severity = "CRITICAL",
+            message = detailMessage,
+            timestamp = System.currentTimeMillis()
+        )
+        alertDao.insertAlert(alertEntity)
+
+        if (_isNotificationsEnabled.value) {
+            notificationHelper.showCriticalNotification(title, detailMessage)
+        }
+    }
+
+    private val notifiedProblemsMap = mutableMapOf<String, Boolean>()
+
     private suspend fun checkAndNotifyCriticalThresholds(
         cuartelId: String,
         cuartelName: String,
         telemetry: TelemetryEntity
     ) {
-        // Frost critical alert
-        if (telemetry.temperatureCelsius <= 0.0) {
-            triggerSimulatedCriticalAlert("HELADA", cuartelId, cuartelName)
+        val threshold = thresholdDao.getThresholdForCuartel(cuartelId)
+        val minSoil = threshold?.minSoilHumidityPercent ?: 20.0
+        val minTemp = threshold?.minTemperatureCelsius ?: 0.0
+        val minTank = threshold?.minTankLevelPercent ?: 25.0
+
+        // 1. Frost check
+        val frostKey = "$cuartelId-HELADA"
+        if (telemetry.temperatureCelsius <= minTemp) {
+            if (notifiedProblemsMap[frostKey] != true) {
+                notifiedProblemsMap[frostKey] = true
+                val msg = String.format(
+                    Locale.getDefault(),
+                    "Temperatura crítica registrada de %.3f°C (Umbral configurable: <= %.1f°C). Se requiere activación inmediata del sistema anti-heladas en %s.",
+                    telemetry.temperatureCelsius,
+                    minTemp,
+                    cuartelName
+                )
+                triggerSpecificCriticalAlert("HELADA", cuartelId, cuartelName, msg)
+            }
+        } else {
+            if (notifiedProblemsMap[frostKey] == true) {
+                notifiedProblemsMap[frostKey] = false
+            }
         }
 
-        // Critical tank level alert
-        if (telemetry.tankLevelPercent < 20.0) {
-            triggerSimulatedCriticalAlert("ESTANQUE", cuartelId, cuartelName)
+        // 2. Tank level check
+        val tankKey = "$cuartelId-ESTANQUE"
+        if (telemetry.tankLevelPercent < minTank) {
+            if (notifiedProblemsMap[tankKey] != true) {
+                notifiedProblemsMap[tankKey] = true
+                val msg = String.format(
+                    Locale.getDefault(),
+                    "Nivel de estanque descendió a %.3f%%, por debajo del umbral mínimo configurado (< %.1f%%). Riesgo inminente de déficit hídrico en %s.",
+                    telemetry.tankLevelPercent,
+                    minTank,
+                    cuartelName
+                )
+                triggerSpecificCriticalAlert("ESTANQUE", cuartelId, cuartelName, msg)
+            }
+        } else {
+            if (notifiedProblemsMap[tankKey] == true) {
+                notifiedProblemsMap[tankKey] = false
+            }
         }
+
+        // 3. Soil moisture check
+        val soilKey = "$cuartelId-SUELO"
+        if (telemetry.soilHumidityPercent < minSoil) {
+            if (notifiedProblemsMap[soilKey] != true) {
+                notifiedProblemsMap[soilKey] = true
+                val msg = String.format(
+                    Locale.getDefault(),
+                    "Humedad de suelo deficiente detectada: %.3f%% (Umbral configurado: < %.1f%%). Se requiere apertura de electroválvulas en %s.",
+                    telemetry.soilHumidityPercent,
+                    minSoil,
+                    cuartelName
+                )
+                triggerSpecificCriticalAlert("SUELO", cuartelId, cuartelName, msg)
+            }
+        } else {
+            if (notifiedProblemsMap[soilKey] == true) {
+                notifiedProblemsMap[soilKey] = false
+            }
+        }
+    }
+
+    suspend fun seedDefaultThresholdsIfNeeded() = withContext(Dispatchers.IO) {
+        if (thresholdDao.getThresholdCount() == 0) {
+            val defaults = listOf(
+                AlertThresholdEntity("C1", minSoilHumidityPercent = 22.0, minTemperatureCelsius = 1.0, minTankLevelPercent = 30.0),
+                AlertThresholdEntity("C2", minSoilHumidityPercent = 20.0, minTemperatureCelsius = 0.5, minTankLevelPercent = 25.0),
+                AlertThresholdEntity("C3", minSoilHumidityPercent = 18.0, minTemperatureCelsius = 0.0, minTankLevelPercent = 20.0),
+                AlertThresholdEntity("C4", minSoilHumidityPercent = 25.0, minTemperatureCelsius = 2.0, minTankLevelPercent = 35.0)
+            )
+            defaults.forEach { thresholdDao.insertOrUpdateThreshold(it) }
+        }
+    }
+
+    suspend fun updateThreshold(cuartelId: String, soil: Double, temp: Double, tank: Double) = withContext(Dispatchers.IO) {
+        thresholdDao.insertOrUpdateThreshold(
+            AlertThresholdEntity(cuartelId, soil, temp, tank)
+        )
     }
 }

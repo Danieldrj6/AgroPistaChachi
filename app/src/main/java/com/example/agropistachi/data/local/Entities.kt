@@ -55,3 +55,11 @@ data class UserEntity(
     val email: String,
     val phone: String
 )
+
+@Entity(tableName = "alert_thresholds")
+data class AlertThresholdEntity(
+    @PrimaryKey val cuartelId: String,
+    val minSoilHumidityPercent: Double,
+    val minTemperatureCelsius: Double,
+    val minTankLevelPercent: Double
+)

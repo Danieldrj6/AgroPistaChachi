@@ -77,7 +77,6 @@ fun DashboardScreen(
     onSelectCuartel: (String) -> Unit
 ) {
     val cuartelesStatus by viewModel.cuartelesStatus.collectAsState()
-    val currentUser by viewModel.currentUser.collectAsState()
     val userRole by viewModel.currentUserRole.collectAsState()
     val activeAlerts by viewModel.activeAlerts.collectAsState()
     val executiveSummary by viewModel.executiveSummary.collectAsState()
@@ -118,13 +117,7 @@ fun DashboardScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
-                                Text(
-                                    text = "Usuario conectado: ${currentUser?.fullName ?: "Usuario"} (@${currentUser?.username ?: ""})",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                )
                             }
-                            RoleBadge(role = userRole)
                         }
                     }
                 }
@@ -173,8 +166,8 @@ fun DashboardScreen(
                 }
             }
 
-            // Active critical alerts banner if present
-            if (activeAlerts.isNotEmpty()) {
+            // Active critical alerts banner if present (Hidden for TECNICO)
+            if (activeAlerts.isNotEmpty() && userRole != UserRole.TECNICO) {
                 item {
                     Surface(
                         color = Color(0xFFFFEBEE),
@@ -193,19 +186,12 @@ fun DashboardScreen(
                                 modifier = Modifier.size(26.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "⚠️ Alertas Críticas Activas (${activeAlerts.size})",
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFB71C1C),
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    text = activeAlerts.firstOrNull()?.message ?: "Revisar panel de alertas",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFFC62828)
-                                )
-                            }
+                            Text(
+                                text = "⚠️ Alertas Críticas Activas: ${activeAlerts.size}",
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB71C1C),
+                                fontSize = 13.sp
+                            )
                         }
                     }
                 }
@@ -214,9 +200,6 @@ fun DashboardScreen(
             // RENDER EXCLUSIVELY THE VIEW FOR THE LOGGED-IN ROLE
             when (userRole) {
                 UserRole.SUPERVISOR -> {
-                    item {
-                        SupervisorHeaderBanner()
-                    }
                     items(cuartelesStatus, key = { "sup_${it.cuartel.id}" }) { status ->
                         SupervisorCuartelCard(
                             status = status,
@@ -227,12 +210,6 @@ fun DashboardScreen(
                 }
 
                 UserRole.TECNICO -> {
-                    item {
-                        TecnicoHeaderBanner(activeAlertsCount = activeAlerts.size)
-                    }
-                    item {
-                        TecnicoErrorsCard(alerts = activeAlerts, onAcknowledge = { viewModel.acknowledgeAlert(it) })
-                    }
                     items(cuartelesStatus, key = { "tec_${it.cuartel.id}" }) { status ->
                         TecnicoSensorStatusCard(
                             status = status,
@@ -242,9 +219,6 @@ fun DashboardScreen(
                 }
 
                 UserRole.GERENCIA -> {
-                    item {
-                        GerenteHeaderBanner()
-                    }
                     item {
                         GerenteSummaryCard(summary = executiveSummary)
                     }
@@ -265,9 +239,6 @@ fun DashboardScreen(
 
                 UserRole.ASTI_TEAM -> {
                     item {
-                        SupervisorHeaderBanner()
-                    }
-                    item {
                         GerenteSummaryCard(summary = executiveSummary)
                     }
                     items(cuartelesStatus, key = { "asti_${it.cuartel.id}" }) { status ->
@@ -283,43 +254,7 @@ fun DashboardScreen(
     }
 }
 
-// -----------------------------------------------------------------------
-// SUPERVISOR VIEW COMPONENTS: Focus on Sensor Parameters & Actuators
-// -----------------------------------------------------------------------
-@Composable
-fun SupervisorHeaderBanner() {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Tune,
-                contentDescription = null,
-                tint = Color(0xFF1B5E20),
-                modifier = Modifier.size(28.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "Vista Exclusiva Supervisor · Parámetros y Actuadores",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = Color(0xFF1B5E20)
-                )
-                Text(
-                    text = "Solo parámetros de sensores (humedad, temperatura, estanque, caudal) y control de actuadores.",
-                    fontSize = 11.sp,
-                    color = Color(0xFF2E7D32)
-                )
-            }
-        }
-    }
-}
+
 
 @Composable
 fun SupervisorCuartelCard(
@@ -739,43 +674,7 @@ fun TecnicoSensorStatusCard(
     }
 }
 
-// -----------------------------------------------------------------------
-// GERENTE VIEW COMPONENTS: Focus on Data Summary & Executive KPIs
-// -----------------------------------------------------------------------
-@Composable
-fun GerenteHeaderBanner() {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD)),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.BarChart,
-                contentDescription = null,
-                tint = Color(0xFF1565C0),
-                modifier = Modifier.size(28.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "Vista Exclusiva Gerente · Resumen de los Datos",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = Color(0xFF1565C0)
-                )
-                Text(
-                    text = "Resumen de los datos y métricas consolidadas del predio.",
-                    fontSize = 11.sp,
-                    color = Color(0xFF1976D2)
-                )
-            }
-        }
-    }
-}
+
 
 @Composable
 fun GerenteSummaryCard(summary: ExecutiveSummary) {
