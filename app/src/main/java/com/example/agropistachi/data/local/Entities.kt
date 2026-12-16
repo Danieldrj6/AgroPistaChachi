@@ -54,3 +54,18 @@ data class AlertThresholdEntity(
     val minTemperatureCelsius: Double,
     val minTankLevelPercent: Double
 )
+
+enum class SensorStatus(val displayName: String, val code: String) {
+    OK("OK", "OK"),
+    MANTENIMIENTO("En Mantenimiento", "MANTENIMIENTO"),
+    FALLANDO("Fallando / Error", "FALLANDO")
+}
+
+data class SensorStatusEntity(
+    val cuartelId: String,
+    val sensorType: String,
+    val status: String = SensorStatus.OK.code,
+    val lastUpdatedTimestamp: Long = System.currentTimeMillis(),
+    val updatedBy: String? = null
+)
+

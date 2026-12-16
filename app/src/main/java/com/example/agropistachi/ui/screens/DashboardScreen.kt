@@ -67,6 +67,7 @@ import com.example.agropistachi.data.model.UserRole
 import com.example.agropistachi.ui.AgroAlertaViewModel
 import com.example.agropistachi.ui.CuartelStatus
 import com.example.agropistachi.ui.ExecutiveSummary
+import com.example.agropistachi.ui.SensorHealth
 import com.example.agropistachi.ui.components.MetricGaugeCard
 import com.example.agropistachi.ui.getSensorHealthList
 import java.util.Locale
@@ -238,6 +239,9 @@ fun DashboardScreen(
                     items(cuartelesStatus, key = { "tec_${it.cuartel.id}" }) { status ->
                         TecnicoSensorStatusCard(
                             status = status,
+                            onUpdateSensorStatus = { sensorType, newStatus ->
+                                viewModel.updateSensorStatus(status.cuartel.id, sensorType, newStatus)
+                            },
                             onClick = { onSelectCuartel(status.cuartel.id) }
                         )
                     }
@@ -324,6 +328,35 @@ fun SupervisorCuartelCard(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            val sensorList = status.getSensorHealthList()
+            val mantenimientoCount = sensorList.count { it.status == "MANTENIMIENTO" }
+            val fallandoCount = sensorList.count { it.status == "FALLANDO" }
+
+            if (mantenimientoCount > 0 || fallandoCount > 0) {
+                Surface(
+                    color = if (fallandoCount > 0) Color(0xFFFFEBEE) else Color(0xFFFFF3E0),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, if (fallandoCount > 0) Color(0xFFD32F2F) else Color(0xFFE65100)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                ) {
+                    val summaryText = buildString {
+                        if (fallandoCount > 0) append("🚨 $fallandoCount sensor(es) fallando")
+                        if (fallandoCount > 0 && mantenimientoCount > 0) append(" · ")
+                        if (mantenimientoCount > 0) append("⚠️ $mantenimientoCount en mantenimiento")
+                    }
+                    Text(
+                        text = summaryText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = if (fallandoCount > 0) Color(0xFFD32F2F) else Color(0xFFE65100),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
 
             Text(
                 text = "PARÁMETROS DE SENSORES",
@@ -482,10 +515,13 @@ fun ActuatorToggleRow(
 @Composable
 fun TecnicoSensorStatusCard(
     status: CuartelStatus,
+    onUpdateSensorStatus: (String, String) -> Unit,
     onClick: () -> Unit
 ) {
     val sensorHealthList = status.getSensorHealthList()
-    val hasError = sensorHealthList.any { !it.isOk }
+    val mantenimientoCount = sensorHealthList.count { it.status == "MANTENIMIENTO" }
+    val fallandoCount = sensorHealthList.count { it.status == "FALLANDO" }
+    val okCount = sensorHealthList.count { it.status == "OK" }
 
     Card(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -510,74 +546,57 @@ fun TecnicoSensorStatusCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Nodo IoT SCADA · Frecuencia: 5s",
+                        text = "${status.cuartel.cropType} · Tocar para ver e ingresar estados",
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                Surface(
-                    color = if (hasError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = if (hasError) "REQUIERE ATENCIÓN" else "SENSORES OK",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = if (hasError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "Detalle",
+                    tint = MaterialTheme.colorScheme.primary
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text(
-                text = "DIAGNÓSTICO DE SENSORES EN TERRENO",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-
-            sensorHealthList.forEach { health ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(if (health.isOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(text = health.sensorName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = health.statusText,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = FontFamily.Monospace,
-                                color = if (health.isOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                            )
-                        }
+            Surface(
+                color = when {
+                    fallandoCount > 0 -> Color(0xFFFFEBEE)
+                    mantenimientoCount > 0 -> Color(0xFFFFF3E0)
+                    else -> MaterialTheme.colorScheme.primaryContainer
+                },
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(
+                    1.dp,
+                    when {
+                        fallandoCount > 0 -> Color(0xFFD32F2F)
+                        mantenimientoCount > 0 -> Color(0xFFE65100)
+                        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
                     }
-
-                    Text(
-                        text = health.valueText,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val summaryText = when {
+                    fallandoCount > 0 && mantenimientoCount > 0 -> "🚨 $fallandoCount Fallando · ⚠️ $mantenimientoCount En Mantenimiento"
+                    fallandoCount > 0 -> "🚨 $fallandoCount Sensor(es) Fallando"
+                    mantenimientoCount > 0 -> "⚠️ $mantenimientoCount Sensor(es) en Mantenimiento"
+                    else -> "✅ Todos los Sensores OK ($okCount/4)"
                 }
+                Text(
+                    text = summaryText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        fallandoCount > 0 -> Color(0xFFD32F2F)
+                        mantenimientoCount > 0 -> Color(0xFFE65100)
+                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
             }
         }
     }

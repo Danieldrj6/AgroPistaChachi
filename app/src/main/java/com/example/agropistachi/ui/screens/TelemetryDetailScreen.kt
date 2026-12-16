@@ -1,6 +1,8 @@
 package com.example.agropistachi.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,11 +52,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.agropistachi.data.model.UserRole
 import com.example.agropistachi.ui.AgroAlertaViewModel
+import com.example.agropistachi.ui.SensorHealth
 import com.example.agropistachi.ui.components.RoleBadge
 import com.example.agropistachi.ui.getSensorHealthList
 import java.util.Locale
@@ -201,6 +205,82 @@ fun TelemetryDetailScreen(
                         }
                     }
 
+                    // Read-only Sensor Status section for Supervisor
+                    item {
+                        Text(
+                            text = "Estado de Salud de Sensores (Supervisión)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                val healthList = status.getSensorHealthList()
+                                healthList.forEach { health ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                            Icon(
+                                                imageVector = if (health.isOk) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                                contentDescription = null,
+                                                tint = when (health.status) {
+                                                    "MANTENIMIENTO" -> Color(0xFFE65100)
+                                                    "FALLANDO" -> Color(0xFFD32F2F)
+                                                    else -> Color(0xFF2E7D32)
+                                                },
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Column {
+                                                Text(text = health.sensorName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                Text(text = health.statusText, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        Surface(
+                                            color = when (health.status) {
+                                                "MANTENIMIENTO" -> Color(0xFFFFF3E0)
+                                                "FALLANDO" -> Color(0xFFFFEBEE)
+                                                else -> Color(0xFFE8F5E9)
+                                            },
+                                            shape = RoundedCornerShape(6.dp),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                when (health.status) {
+                                                    "MANTENIMIENTO" -> Color(0xFFE65100)
+                                                    "FALLANDO" -> Color(0xFFD32F2F)
+                                                    else -> Color(0xFF2E7D32)
+                                                }
+                                            )
+                                        ) {
+                                            Text(
+                                                text = health.status,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = when (health.status) {
+                                                    "MANTENIMIENTO" -> Color(0xFFE65100)
+                                                    "FALLANDO" -> Color(0xFFD32F2F)
+                                                    else -> Color(0xFF2E7D32)
+                                                },
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Actuators Control Switches
                     item {
                         Text(
@@ -246,10 +326,10 @@ fun TelemetryDetailScreen(
                 }
 
                 UserRole.TECNICO -> {
-                    // Technician diagnostic view of sensors
+                    // Technician diagnostic & status configuration view
                     item {
                         Text(
-                            text = "Diagnóstico Técnico de Sensores e Instrumental IoT",
+                            text = "Diagnóstico y Control de Estado de Sensores",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -264,28 +344,12 @@ fun TelemetryDetailScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 val healthList = status.getSensorHealthList()
                                 healthList.forEach { health ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                            Icon(
-                                                imageVector = if (health.isOk) Icons.Default.CheckCircle else Icons.Default.Warning,
-                                                contentDescription = null,
-                                                tint = if (health.isOk) Color(0xFF2E7D32) else Color(0xFFD32F2F),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Column {
-                                                Text(text = health.sensorName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                                Text(text = health.statusText, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
+                                    TecnicoSensorControlRow(
+                                        health = health,
+                                        onStatusChange = { newStatus ->
+                                            viewModel.updateSensorStatus(cuartelId, health.sensorType, newStatus)
                                         }
-                                        Text(text = health.valueText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    }
+                                    )
                                 }
                             }
                         }
@@ -496,6 +560,120 @@ fun ActuatorControlCard(
                     checkedThumbColor = Color.White,
                     checkedTrackColor = if (isAlertStyle) Color(0xFFE65100) else Color(0xFF2E7D32)
                 )
+            )
+        }
+    }
+}
+
+@Composable
+fun TecnicoSensorControlRow(
+    health: SensorHealth,
+    onStatusChange: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+            .padding(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when (health.status) {
+                                "MANTENIMIENTO" -> Color(0xFFE65100)
+                                "FALLANDO" -> Color(0xFFD32F2F)
+                                else -> Color(0xFF2E7D32)
+                            }
+                        )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column {
+                    Text(text = health.sensorName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = health.statusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = when (health.status) {
+                            "MANTENIMIENTO" -> Color(0xFFE65100)
+                            "FALLANDO" -> Color(0xFFD32F2F)
+                            else -> MaterialTheme.colorScheme.primary
+                        }
+                    )
+                }
+            }
+            Text(
+                text = health.valueText,
+                style = MaterialTheme.typography.labelLarge,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            StatusChipButton(
+                label = "OK",
+                isSelected = health.status == "OK",
+                color = Color(0xFF2E7D32),
+                modifier = Modifier.weight(1f),
+                onClick = { onStatusChange("OK") }
+            )
+            StatusChipButton(
+                label = "MANTENIMIENTO",
+                isSelected = health.status == "MANTENIMIENTO",
+                color = Color(0xFFE65100),
+                modifier = Modifier.weight(1.3f),
+                onClick = { onStatusChange("MANTENIMIENTO") }
+            )
+            StatusChipButton(
+                label = "FALLANDO",
+                isSelected = health.status == "FALLANDO",
+                color = Color(0xFFD32F2F),
+                modifier = Modifier.weight(1f),
+                onClick = { onStatusChange("FALLANDO") }
+            )
+        }
+    }
+}
+
+@Composable
+fun StatusChipButton(
+    label: String,
+    isSelected: Boolean,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = if (isSelected) color else MaterialTheme.colorScheme.surface,
+        contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, if (isSelected) color else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+        modifier = modifier
+            .height(30.dp)
+            .clickable { onClick() }
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Text(
+                text = label,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

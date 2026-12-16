@@ -19,11 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 data class CuartelStatus(
     val cuartel: Cuartel,
     val telemetry: TelemetryEntity?,
     val actuator: ActuatorEntity?,
+    val sensorStatuses: Map<String, String> = emptyMap(),
     val activeAlertsCount: Int
 )
 
@@ -39,40 +41,57 @@ data class ExecutiveSummary(
 )
 
 data class SensorHealth(
+    val sensorType: String,
     val sensorName: String,
     val isOk: Boolean,
+    val status: String,
     val statusText: String,
     val valueText: String
 )
 
 fun CuartelStatus.getSensorHealthList(): List<SensorHealth> {
     val t = telemetry
-    return listOf(
-        SensorHealth(
-            sensorName = "Humedad de Suelo",
-            isOk = t != null && t.soilHumidityPercent >= 15.0,
-            statusText = if (t == null) "Sin Lectura" else if (t.soilHumidityPercent < 15.0) "Alerta: Suelo Seco" else "Operativo · En Rango",
-            valueText = if (t != null) String.format(java.util.Locale.getDefault(), "%.1f%%", t.soilHumidityPercent) else "--"
-        ),
-        SensorHealth(
-            sensorName = "Termómetro de Terreno",
-            isOk = t != null && t.temperatureCelsius > 0.0,
-            statusText = if (t == null) "Sin Lectura" else if (t.temperatureCelsius <= 0.0) "Alerta: Riesgo Helada" else "Operativo · Temp OK",
-            valueText = if (t != null) String.format(java.util.Locale.getDefault(), "%.1f °C", t.temperatureCelsius) else "--"
-        ),
-        SensorHealth(
-            sensorName = "Nivel Estanque Agua",
-            isOk = t != null && t.tankLevelPercent >= 20.0,
-            statusText = if (t == null) "Sin Lectura" else if (t.tankLevelPercent < 20.0) "Alerta: Nivel Crítico < 20%" else "Operativo · Reserva Estanque",
-            valueText = if (t != null) String.format(java.util.Locale.getDefault(), "%.1f%%", t.tankLevelPercent) else "--"
-        ),
-        SensorHealth(
-            sensorName = "Caudalímetro Riego",
-            isOk = t != null && (actuator?.bombaImpulsionActive != true || t.flowRateLps > 1.0),
-            statusText = if (t == null) "Sin Lectura" else if (actuator?.bombaImpulsionActive == true && t.flowRateLps <= 1.0) "Error: Posible Fuga / Obstrucción" else "Operativo · Caudal Estable",
-            valueText = if (t != null) String.format(java.util.Locale.getDefault(), "%.1f L/s", t.flowRateLps) else "--"
-        )
+    val items = listOf(
+        Triple("HUMEDAD", "Humedad de Suelo", if (t != null) String.format(Locale.getDefault(), "%.1f%%", t.soilHumidityPercent) else "--"),
+        Triple("TEMPERATURA", "Termómetro de Terreno", if (t != null) String.format(Locale.getDefault(), "%.1f °C", t.temperatureCelsius) else "--"),
+        Triple("ESTANQUE", "Nivel Estanque Agua", if (t != null) String.format(Locale.getDefault(), "%.1f%%", t.tankLevelPercent) else "--"),
+        Triple("CAUDAL", "Caudalímetro Riego", if (t != null) String.format(Locale.getDefault(), "%.1f L/s", t.flowRateLps) else "--")
     )
+
+    return items.map { (type, name, valText) ->
+        val currentStatus = sensorStatuses[type] ?: "OK"
+        val isOk = when (currentStatus) {
+            "MANTENIMIENTO", "FALLANDO" -> false
+            else -> when (type) {
+                "HUMEDAD" -> t != null && t.soilHumidityPercent >= 15.0
+                "TEMPERATURA" -> t != null && t.temperatureCelsius > 0.0
+                "ESTANQUE" -> t != null && t.tankLevelPercent >= 20.0
+                "CAUDAL" -> t != null && (actuator?.bombaImpulsionActive != true || t.flowRateLps > 1.0)
+                else -> true
+            }
+        }
+
+        val statusText = when (currentStatus) {
+            "MANTENIMIENTO" -> "⚠️ En Mantenimiento Técnico"
+            "FALLANDO" -> "🚨 Falla en Sensor / Error"
+            else -> when (type) {
+                "HUMEDAD" -> if (t == null) "Sin Lectura" else if (t.soilHumidityPercent < 15.0) "Alerta: Suelo Seco" else "Operativo · En Rango"
+                "TEMPERATURA" -> if (t == null) "Sin Lectura" else if (t.temperatureCelsius <= 0.0) "Alerta: Riesgo Helada" else "Operativo · Temp OK"
+                "ESTANQUE" -> if (t == null) "Sin Lectura" else if (t.tankLevelPercent < 20.0) "Alerta: Nivel Crítico < 20%" else "Operativo · Reserva Estanque"
+                "CAUDAL" -> if (t == null) "Sin Lectura" else if (actuator?.bombaImpulsionActive == true && t.flowRateLps <= 1.0) "Error: Posible Fuga / Obstrucción" else "Operativo · Caudal Estable"
+                else -> "Operativo"
+            }
+        }
+
+        SensorHealth(
+            sensorType = type,
+            sensorName = name,
+            isOk = isOk,
+            status = currentStatus,
+            statusText = statusText,
+            valueText = valText
+        )
+    }
 }
 
 class AgroAlertaViewModel(application: Application) : AndroidViewModel(application) {
@@ -103,14 +122,19 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val eventLogs: StateFlow<List<EventLogEntity>> = repository.eventLogs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allSensorStatuses = repository.allSensorStatuses
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val cuartelesStatus: StateFlow<List<CuartelStatus>> = combine(
         repository.allTelemetry,
         repository.allActuators,
+        repository.allSensorStatuses,
         repository.activeAlerts
-    ) { telemetries, actuators, alerts ->
+    ) { telemetries, actuators, sensors, alerts ->
         val telemetryMap = telemetries.associateBy { it.cuartelId }
         val actuatorMap = actuators.associateBy { it.cuartelId }
+        val sensorMap = sensors.groupBy { it.cuartelId }
+            .mapValues { entry -> entry.value.associate { it.sensorType to it.status } }
         val alertCountMap = alerts.groupBy { it.cuartelId }.mapValues { it.value.size }
 
         repository.cuarteles.map { cuartel ->
@@ -118,6 +142,7 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
                 cuartel = cuartel,
                 telemetry = telemetryMap[cuartel.id],
                 actuator = actuatorMap[cuartel.id],
+                sensorStatuses = sensorMap[cuartel.id] ?: emptyMap(),
                 activeAlertsCount = alertCountMap[cuartel.id] ?: 0
             )
         }
@@ -131,12 +156,12 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
             ExecutiveSummary()
         } else {
             val count = statusList.size
-            val hectares = statusList.sumOf { it.cuartel.areaHectares }
+            val hectares = statusList.map { it.cuartel.areaHectares }.sum()
             val telemetries = statusList.mapNotNull { it.telemetry }
             val avgHum = if (telemetries.isNotEmpty()) telemetries.map { it.soilHumidityPercent }.average() else 0.0
             val avgTemp = if (telemetries.isNotEmpty()) telemetries.map { it.temperatureCelsius }.average() else 0.0
             val avgTank = if (telemetries.isNotEmpty()) telemetries.map { it.tankLevelPercent }.average() else 0.0
-            val totalFlow = telemetries.sumOf { it.flowRateLps }
+            val totalFlow = telemetries.map { it.flowRateLps }.sum()
             val totalActuators = statusList.sumOf { s ->
                 (if (s.actuator?.electrovalvulaOpen == true) 1 else 0) +
                 (if (s.actuator?.bombaImpulsionActive == true) 1 else 0) +
@@ -274,6 +299,18 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.triggerSimulatedCriticalAlert(type, cuartelId, cuartelName)
             _userMessage.value = "¡Alerta Crítica simulada e impulsada al sistema!"
+        }
+    }
+
+    fun updateSensorStatus(cuartelId: String, sensorType: String, status: String) {
+        viewModelScope.launch {
+            repository.updateSensorStatus(cuartelId, sensorType, status, _currentUserRole.value)
+            val statusLabel = when (status) {
+                "MANTENIMIENTO" -> "En Mantenimiento"
+                "FALLANDO" -> "Fallando"
+                else -> "OK"
+            }
+            _userMessage.value = "Estado del sensor '$sensorType' en $cuartelId cambiado a $statusLabel"
         }
     }
 

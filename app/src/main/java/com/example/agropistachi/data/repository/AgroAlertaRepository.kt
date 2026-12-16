@@ -5,6 +5,7 @@ import com.example.agropistachi.data.local.ActuatorEntity
 import com.example.agropistachi.data.local.AlertEntity
 import com.example.agropistachi.data.local.AlertThresholdEntity
 import com.example.agropistachi.data.local.EventLogEntity
+import com.example.agropistachi.data.local.SensorStatusEntity
 import com.example.agropistachi.data.local.TelemetryEntity
 import com.example.agropistachi.data.local.UserEntity
 import com.example.agropistachi.data.model.Cuartel
@@ -39,6 +40,7 @@ class AgroAlertaRepository(private val context: Context) {
     private var telemetryListener: ListenerRegistration? = null
     private var actuatorListener: ListenerRegistration? = null
     private var alertListener: ListenerRegistration? = null
+    private var sensorListener: ListenerRegistration? = null
 
     init {
         try {
@@ -48,10 +50,11 @@ class AgroAlertaRepository(private val context: Context) {
             firestore.firestoreSettings = settings
         } catch (_: Exception) {}
 
-        // Seed users/thresholds and start real-time Firestore listeners
+        // Seed users/thresholds/sensors and start real-time Firestore listeners
         CoroutineScope(Dispatchers.IO).launch {
             seedDefaultUsersIfNeeded()
             seedDefaultThresholdsIfNeeded()
+            seedDefaultSensorsIfNeeded()
             startRealtimeListeners()
         }
     }
@@ -124,6 +127,27 @@ class AgroAlertaRepository(private val context: Context) {
                     _activeAlerts.value = cloudAlerts.filter { !it.isAcknowledged }
                 }
             }
+
+        // 4. Sensors real-time listener
+        sensorListener?.remove()
+        sensorListener = firestore.collection("sensors")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                val cloudSensors = snapshot.documents.mapNotNull { doc ->
+                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
+                    val sensorType = doc.getString("sensorType") ?: return@mapNotNull null
+                    SensorStatusEntity(
+                        cuartelId = cuartelId,
+                        sensorType = sensorType,
+                        status = doc.getString("status") ?: "OK",
+                        lastUpdatedTimestamp = doc.getLong("timestamp") ?: System.currentTimeMillis(),
+                        updatedBy = doc.getString("updatedBy")
+                    )
+                }
+                if (cloudSensors.isNotEmpty()) {
+                    _allSensorStatuses.value = cloudSensors
+                }
+            }
     }
 
     // In-memory StateFlows
@@ -144,6 +168,9 @@ class AgroAlertaRepository(private val context: Context) {
 
     private val _allThresholds = MutableStateFlow<List<AlertThresholdEntity>>(emptyList())
     val allThresholds: Flow<List<AlertThresholdEntity>> = _allThresholds.asStateFlow()
+
+    private val _allSensorStatuses = MutableStateFlow<List<SensorStatusEntity>>(emptyList())
+    val allSensorStatuses: Flow<List<SensorStatusEntity>> = _allSensorStatuses.asStateFlow()
 
     private val usersList = mutableListOf<UserEntity>()
 
@@ -533,4 +560,92 @@ class AgroAlertaRepository(private val context: Context) {
             ).await()
         } catch (_: Exception) {}
     }
+
+    suspend fun updateSensorStatus(
+        cuartelId: String,
+        sensorType: String,
+        status: String,
+        userRole: UserRole
+    ) = withContext(Dispatchers.IO) {
+        val list = _allSensorStatuses.value.toMutableList()
+        list.removeAll { it.cuartelId == cuartelId && it.sensorType == sensorType }
+        val updated = SensorStatusEntity(
+            cuartelId = cuartelId,
+            sensorType = sensorType,
+            status = status,
+            lastUpdatedTimestamp = System.currentTimeMillis(),
+            updatedBy = userRole.displayName
+        )
+        list.add(updated)
+        _allSensorStatuses.value = list
+
+        val docId = "${cuartelId}_${sensorType}"
+        try {
+            firestore.collection("sensors").document(docId).set(
+                mapOf(
+                    "cuartelId" to cuartelId,
+                    "sensorType" to sensorType,
+                    "status" to status,
+                    "timestamp" to updated.lastUpdatedTimestamp,
+                    "updatedBy" to userRole.displayName
+                )
+            ).await()
+        } catch (_: Exception) {}
+
+        logEvent(
+            userRole.displayName,
+            "Cambio de estado sensor '$sensorType' en $cuartelId a '$status'",
+            cuartelId
+        )
+    }
+
+    suspend fun seedDefaultSensorsIfNeeded() = withContext(Dispatchers.IO) {
+        if (_allSensorStatuses.value.isEmpty()) {
+            try {
+                val snapshot = firestore.collection("sensors").get().await()
+                if (!snapshot.isEmpty) {
+                    val cloudSensors = snapshot.documents.mapNotNull { doc ->
+                        val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
+                        val sensorType = doc.getString("sensorType") ?: return@mapNotNull null
+                        SensorStatusEntity(
+                            cuartelId = cuartelId,
+                            sensorType = sensorType,
+                            status = doc.getString("status") ?: "OK",
+                            lastUpdatedTimestamp = doc.getLong("timestamp") ?: System.currentTimeMillis(),
+                            updatedBy = doc.getString("updatedBy")
+                        )
+                    }
+                    if (cloudSensors.isNotEmpty()) {
+                        _allSensorStatuses.value = cloudSensors
+                        return@withContext
+                    }
+                }
+            } catch (_: Exception) {}
+
+            val sensorTypes = listOf("HUMEDAD", "TEMPERATURA", "ESTANQUE", "CAUDAL")
+            val defaults = mutableListOf<SensorStatusEntity>()
+            cuarteles.forEach { cuartel ->
+                sensorTypes.forEach { st ->
+                    defaults.add(SensorStatusEntity(cuartelId = cuartel.id, sensorType = st, status = "OK"))
+                }
+            }
+            _allSensorStatuses.value = defaults
+
+            try {
+                defaults.forEach { s ->
+                    val docId = "${s.cuartelId}_${s.sensorType}"
+                    firestore.collection("sensors").document(docId).set(
+                        mapOf(
+                            "cuartelId" to s.cuartelId,
+                            "sensorType" to s.sensorType,
+                            "status" to s.status,
+                            "timestamp" to s.lastUpdatedTimestamp,
+                            "updatedBy" to "SISTEMA"
+                        )
+                    ).await()
+                }
+            } catch (_: Exception) {}
+        }
+    }
 }
+
