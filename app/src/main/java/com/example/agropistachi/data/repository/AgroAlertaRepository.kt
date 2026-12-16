@@ -9,12 +9,12 @@ import com.example.agropistachi.data.local.TelemetryEntity
 import com.example.agropistachi.data.local.UserEntity
 import com.example.agropistachi.data.model.Cuartel
 import com.example.agropistachi.data.model.UserRole
-import com.example.agropistachi.data.remote.ActuatorControlRequest
 import com.example.agropistachi.data.remote.AgroAlertaApiService
 import com.example.agropistachi.data.remote.RetrofitClient
 import com.example.agropistachi.notification.NotificationHelper
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.firestoreSettings
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.Firebase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +36,10 @@ class AgroAlertaRepository(private val context: Context) {
     private val firestore = Firebase.firestore
     private val prefs = context.getSharedPreferences("agropistachi_prefs", Context.MODE_PRIVATE)
 
+    private var telemetryListener: ListenerRegistration? = null
+    private var actuatorListener: ListenerRegistration? = null
+    private var alertListener: ListenerRegistration? = null
+
     init {
         try {
             val settings = firestoreSettings {
@@ -44,12 +48,82 @@ class AgroAlertaRepository(private val context: Context) {
             firestore.firestoreSettings = settings
         } catch (_: Exception) {}
 
-        // Load initial data from Firestore / cache on startup
+        // Seed users/thresholds and start real-time Firestore listeners
         CoroutineScope(Dispatchers.IO).launch {
             seedDefaultUsersIfNeeded()
             seedDefaultThresholdsIfNeeded()
-            syncWithBackend()
+            startRealtimeListeners()
         }
+    }
+
+    private fun startRealtimeListeners() {
+        // 1. Telemetry real-time listener
+        telemetryListener?.remove()
+        telemetryListener = firestore.collection("telemetry")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                val cloudTelemetry = snapshot.documents.mapNotNull { doc ->
+                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
+                    TelemetryEntity(
+                        cuartelId = cuartelId,
+                        soilHumidityPercent = doc.getDouble("soilHumidityPercent") ?: 20.0,
+                        temperatureCelsius = doc.getDouble("temperatureCelsius") ?: 2.0,
+                        relativeHumidityPercent = doc.getDouble("relativeHumidityPercent") ?: 80.0,
+                        solarRadiationWM2 = doc.getDouble("solarRadiationWM2") ?: 150.0,
+                        tankLevelPercent = doc.getDouble("tankLevelPercent") ?: 50.0,
+                        flowRateLps = doc.getDouble("flowRateLps") ?: 10.0,
+                        lastUpdatedTimestamp = doc.getLong("timestamp") ?: System.currentTimeMillis()
+                    )
+                }
+                if (cloudTelemetry.isNotEmpty()) {
+                    _allTelemetry.value = cloudTelemetry
+                }
+            }
+
+        // 2. Actuators real-time listener
+        actuatorListener?.remove()
+        actuatorListener = firestore.collection("actuators")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                val cloudActuators = snapshot.documents.mapNotNull { doc ->
+                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
+                    ActuatorEntity(
+                        cuartelId = cuartelId,
+                        electrovalvulaOpen = doc.getBoolean("electrovalvulaOpen") ?: false,
+                        bombaImpulsionActive = doc.getBoolean("bombaImpulsionActive") ?: false,
+                        sistemaAntiHeladasActive = doc.getBoolean("sistemaAntiHeladasActive") ?: false,
+                        lastUpdatedTimestamp = doc.getLong("timestamp") ?: System.currentTimeMillis()
+                    )
+                }
+                if (cloudActuators.isNotEmpty()) {
+                    _allActuators.value = cloudActuators
+                }
+            }
+
+        // 3. Alerts real-time listener
+        alertListener?.remove()
+        alertListener = firestore.collection("alerts")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                val cloudAlerts = snapshot.documents.mapNotNull { doc ->
+                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
+                    AlertEntity(
+                        id = doc.getLong("id") ?: System.currentTimeMillis(),
+                        cuartelId = cuartelId,
+                        cuartelName = doc.getString("cuartelName") ?: "Cuartel",
+                        type = doc.getString("type") ?: "HELADA",
+                        severity = doc.getString("severity") ?: "CRITICAL",
+                        message = doc.getString("message") ?: "",
+                        timestamp = doc.getLong("timestamp") ?: System.currentTimeMillis(),
+                        isAcknowledged = doc.getBoolean("isAcknowledged") ?: false,
+                        resolvedBy = doc.getString("resolvedBy")
+                    )
+                }
+                if (cloudAlerts.isNotEmpty()) {
+                    _allAlerts.value = cloudAlerts
+                    _activeAlerts.value = cloudAlerts.filter { !it.isAcknowledged }
+                }
+            }
     }
 
     // In-memory StateFlows
@@ -100,95 +174,10 @@ class AgroAlertaRepository(private val context: Context) {
     suspend fun syncWithBackend(): Result<String> = withContext(Dispatchers.IO) {
         _isSyncing.value = true
         try {
-            // Pull from Cloud Firestore (Telemetry, Actuators, Alerts, Users, Thresholds)
-            try {
-                val telSnapshot = firestore.collection("telemetry").get().await()
-                val cloudTelemetry = telSnapshot.documents.mapNotNull { doc ->
-                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
-                    TelemetryEntity(
-                        cuartelId = cuartelId,
-                        soilHumidityPercent = doc.getDouble("soilHumidityPercent") ?: 20.0,
-                        temperatureCelsius = doc.getDouble("temperatureCelsius") ?: 2.0,
-                        relativeHumidityPercent = doc.getDouble("relativeHumidityPercent") ?: 80.0,
-                        solarRadiationWM2 = doc.getDouble("solarRadiationWM2") ?: 150.0,
-                        tankLevelPercent = doc.getDouble("tankLevelPercent") ?: 50.0,
-                        flowRateLps = doc.getDouble("flowRateLps") ?: 10.0,
-                        lastUpdatedTimestamp = doc.getLong("timestamp") ?: System.currentTimeMillis()
-                    )
-                }
-                if (cloudTelemetry.isNotEmpty()) {
-                    _allTelemetry.value = cloudTelemetry
-                }
-
-                val actSnapshot = firestore.collection("actuators").get().await()
-                val cloudActuators = actSnapshot.documents.mapNotNull { doc ->
-                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
-                    ActuatorEntity(
-                        cuartelId = cuartelId,
-                        electrovalvulaOpen = doc.getBoolean("electrovalvulaOpen") ?: false,
-                        bombaImpulsionActive = doc.getBoolean("bombaImpulsionActive") ?: false,
-                        sistemaAntiHeladasActive = doc.getBoolean("sistemaAntiHeladasActive") ?: false,
-                        lastUpdatedTimestamp = doc.getLong("timestamp") ?: System.currentTimeMillis()
-                    )
-                }
-                if (cloudActuators.isNotEmpty()) {
-                    _allActuators.value = cloudActuators
-                }
-
-                val alertSnapshot = firestore.collection("alerts").get().await()
-                val cloudAlerts = alertSnapshot.documents.mapNotNull { doc ->
-                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
-                    AlertEntity(
-                        id = doc.getLong("id") ?: System.currentTimeMillis(),
-                        cuartelId = cuartelId,
-                        cuartelName = doc.getString("cuartelName") ?: "Cuartel",
-                        type = doc.getString("type") ?: "HELADA",
-                        severity = doc.getString("severity") ?: "CRITICAL",
-                        message = doc.getString("message") ?: "",
-                        timestamp = doc.getLong("timestamp") ?: System.currentTimeMillis(),
-                        isAcknowledged = doc.getBoolean("isAcknowledged") ?: false,
-                        resolvedBy = doc.getString("resolvedBy")
-                    )
-                }
-                if (cloudAlerts.isNotEmpty()) {
-                    _allAlerts.value = cloudAlerts
-                    _activeAlerts.value = cloudAlerts.filter { !it.isAcknowledged }
-                }
-
-                val threshSnapshot = firestore.collection("thresholds").get().await()
-                val cloudThresholds = threshSnapshot.documents.mapNotNull { doc ->
-                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
-                    AlertThresholdEntity(
-                        cuartelId = cuartelId,
-                        minSoilHumidityPercent = doc.getDouble("minSoilHumidityPercent") ?: 20.0,
-                        minTemperatureCelsius = doc.getDouble("minTemperatureCelsius") ?: 1.0,
-                        minTankLevelPercent = doc.getDouble("minTankLevelPercent") ?: 25.0
-                    )
-                }
-                if (cloudThresholds.isNotEmpty()) {
-                    _allThresholds.value = cloudThresholds
-                }
-
-                val userSnapshot = firestore.collection("users").get().await()
-                val cloudUsers = userSnapshot.documents.mapNotNull { doc ->
-                    val username = doc.getString("username") ?: return@mapNotNull null
-                    UserEntity(
-                        username = username,
-                        password = doc.getString("password") ?: "1234",
-                        roleName = doc.getString("roleName") ?: "SUPERVISOR",
-                        fullName = doc.getString("fullName") ?: "",
-                        email = doc.getString("email") ?: "",
-                        phone = doc.getString("phone") ?: ""
-                    )
-                }
-                if (cloudUsers.isNotEmpty()) {
-                    usersList.clear()
-                    usersList.addAll(cloudUsers)
-                }
-            } catch (_: Exception) {}
-
+            // Force refresh from Firestore
+            startRealtimeListeners()
             _isSyncing.value = false
-            Result.success("Sincronización Firestore completada.")
+            Result.success("Sincronización en tiempo real con Firestore activa.")
         } catch (e: Exception) {
             _isSyncing.value = false
             Result.failure(e)
@@ -221,7 +210,6 @@ class AgroAlertaRepository(private val context: Context) {
         currentActuators.add(updated)
         _allActuators.value = currentActuators
 
-        // Save to Firestore (persisted across app restarts)
         try {
             firestore.collection("actuators").document(cuartelId).set(
                 mapOf(
@@ -351,7 +339,6 @@ class AgroAlertaRepository(private val context: Context) {
                 }
             } catch (_: Exception) {}
 
-            // If Firestore users collection is empty, seed defaults
             val defaults = listOf(
                 UserEntity("supervisor", "1234", "SUPERVISOR", "Carlos Supervisor", "carlos.supervisor@agricolafrutis.cl", "+56911111111"),
                 UserEntity("tecnico", "1234", "TECNICO", "Esteban Técnico Terreno", "esteban.tecnico@agricolafrutis.cl", "+56922222222"),
@@ -486,6 +473,25 @@ class AgroAlertaRepository(private val context: Context) {
 
     suspend fun seedDefaultThresholdsIfNeeded() = withContext(Dispatchers.IO) {
         if (_allThresholds.value.isEmpty()) {
+            try {
+                val snapshot = firestore.collection("thresholds").get().await()
+                if (!snapshot.isEmpty) {
+                    val cloudThresholds = snapshot.documents.mapNotNull { doc ->
+                        val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
+                        AlertThresholdEntity(
+                            cuartelId = cuartelId,
+                            minSoilHumidityPercent = doc.getDouble("minSoilHumidityPercent") ?: 20.0,
+                            minTemperatureCelsius = doc.getDouble("minTemperatureCelsius") ?: 1.0,
+                            minTankLevelPercent = doc.getDouble("minTankLevelPercent") ?: 25.0
+                        )
+                    }
+                    if (cloudThresholds.isNotEmpty()) {
+                        _allThresholds.value = cloudThresholds
+                        return@withContext
+                    }
+                }
+            } catch (_: Exception) {}
+
             val defaults = listOf(
                 AlertThresholdEntity("C1", minSoilHumidityPercent = 22.0, minTemperatureCelsius = 1.0, minTankLevelPercent = 30.0),
                 AlertThresholdEntity("C2", minSoilHumidityPercent = 20.0, minTemperatureCelsius = 0.5, minTankLevelPercent = 25.0),

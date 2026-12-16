@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,18 +24,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
-import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Water
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,6 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +68,6 @@ import com.example.agropistachi.ui.AgroAlertaViewModel
 import com.example.agropistachi.ui.CuartelStatus
 import com.example.agropistachi.ui.ExecutiveSummary
 import com.example.agropistachi.ui.components.MetricGaugeCard
-import com.example.agropistachi.ui.components.RoleBadge
 import com.example.agropistachi.ui.getSensorHealthList
 import java.util.Locale
 
@@ -95,16 +95,18 @@ fun DashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Logged In User Session Header (Strictly derived from logged-in user)
+            // Logged In User Session Header
             item {
-                ElevatedCard(
-                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    shape = RoundedCornerShape(16.dp),
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -114,8 +116,15 @@ fun DashboardScreen(
                                 Text(
                                     text = "Agrícola FRUTIS (Buin)",
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = FontFamily.Serif,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "MODO: ${userRole.displayName.uppercase()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -127,40 +136,55 @@ fun DashboardScreen(
             item {
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSimulating) Color(0xFFE8F5E9) else MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = if (isSimulating) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
                     ),
                     shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, if (isSimulating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.CellTower,
-                                contentDescription = null,
-                                tint = if (isSimulating) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CellTower,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
                                     text = "Simulador IoT SCADA",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = if (isSimulating) Color(0xFF1B5E20) else MaterialTheme.colorScheme.onSurface
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = if (isSimulating) "Generando lecturas en tiempo real" else "Inactivo (Pulse para simular telemetría)",
-                                    fontSize = 11.sp,
-                                    color = if (isSimulating) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = if (isSimulating) "Lecturas en tiempo real activas" else "Inactivo (Pulse para simular)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                         Switch(
                             checked = isSimulating,
-                            onCheckedChange = { viewModel.toggleTelemetrySimulation() }
+                            onCheckedChange = { viewModel.toggleTelemetrySimulation() },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
                         )
                     }
                 }
@@ -170,9 +194,9 @@ fun DashboardScreen(
             if (activeAlerts.isNotEmpty() && userRole != UserRole.TECNICO) {
                 item {
                     Surface(
-                        color = Color(0xFFFFEBEE),
+                        color = MaterialTheme.colorScheme.errorContainer,
                         shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF5350)),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -182,22 +206,23 @@ fun DashboardScreen(
                             Icon(
                                 imageVector = Icons.Default.AcUnit,
                                 contentDescription = null,
-                                tint = Color(0xFFD32F2F),
-                                modifier = Modifier.size(26.dp)
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "⚠️ Alertas Críticas Activas: ${activeAlerts.size}",
+                                text = "Alertas Críticas Activas: ${activeAlerts.size}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFB71C1C),
-                                fontSize = 13.sp
+                                color = MaterialTheme.colorScheme.onErrorContainer
                             )
                         }
                     }
                 }
             }
 
-            // RENDER EXCLUSIVELY THE VIEW FOR THE LOGGED-IN ROLE
+            // RENDER ROLE-SPECIFIC VIEWS
             when (userRole) {
                 UserRole.SUPERVISOR -> {
                     items(cuartelesStatus, key = { "sup_${it.cuartel.id}" }) { status ->
@@ -226,7 +251,9 @@ fun DashboardScreen(
                         Text(
                             text = "Resumen por Cuartel y Cultivo",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 2.dp)
                         )
                     }
                     items(cuartelesStatus, key = { "ger_${it.cuartel.id}" }) { status ->
@@ -254,8 +281,6 @@ fun DashboardScreen(
     }
 }
 
-
-
 @Composable
 fun SupervisorCuartelCard(
     status: CuartelStatus,
@@ -269,12 +294,13 @@ fun SupervisorCuartelCard(
     Card(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -284,23 +310,25 @@ fun SupervisorCuartelCard(
                     Text(
                         text = status.cuartel.name,
                         style = MaterialTheme.typography.titleMedium,
+                        fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "${status.cuartel.cropType} · ${status.cuartel.areaHectares} Has",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Icon(imageVector = Icons.Default.ChevronRight, contentDescription = "Detalle")
+                Icon(imageVector = Icons.Default.ChevronRight, contentDescription = "Detalle", tint = MaterialTheme.colorScheme.primary)
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Section: Sensor Parameters Gauges
             Text(
                 text = "PARÁMETROS DE SENSORES",
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -311,7 +339,7 @@ fun SupervisorCuartelCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MetricGaugeCard(
-                    title = "Humedad Suelo",
+                    title = "Humedad",
                     valueString = String.format(Locale.getDefault(), "%.1f", telemetry?.soilHumidityPercent ?: 0.0),
                     progress = ((telemetry?.soilHumidityPercent ?: 0.0) / 100.0).toFloat(),
                     unit = "%",
@@ -329,7 +357,7 @@ fun SupervisorCuartelCard(
                 )
 
                 MetricGaugeCard(
-                    title = "Estanque Agua",
+                    title = "Estanque",
                     valueString = String.format(Locale.getDefault(), "%.1f", telemetry?.tankLevelPercent ?: 0.0),
                     progress = ((telemetry?.tankLevelPercent ?: 0.0) / 100.0).toFloat(),
                     unit = "%",
@@ -363,12 +391,12 @@ fun SupervisorCuartelCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Section: Actuator Control Switches
             Text(
                 text = "MANDOS DE ACTUADORES EN TERRENO",
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -404,8 +432,9 @@ fun ActuatorToggleRow(
     onToggle: () -> Unit
 ) {
     Surface(
-        color = if (active) Color(0xFFE8F5E9) else MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -418,12 +447,12 @@ fun ActuatorToggleRow(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(if (active) Color(0xFF2E7D32) else Color(0xFF78909C))
+                        .background(if (active) MaterialTheme.colorScheme.primary else Color(0xFF78909C))
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = label,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -431,9 +460,10 @@ fun ActuatorToggleRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (active) "ENCENDIDO" else "APAGADO",
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = if (active) Color(0xFF2E7D32) else Color(0xFF78909C),
+                    color = if (active) MaterialTheme.colorScheme.primary else Color(0xFF78909C),
                     modifier = Modifier.padding(end = 8.dp)
                 )
                 Switch(
@@ -441,138 +471,9 @@ fun ActuatorToggleRow(
                     onCheckedChange = { onToggle() },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = if (isAlertStyle) Color(0xFFE65100) else Color(0xFF2E7D32)
+                        checkedTrackColor = if (isAlertStyle) Color(0xFFE65100) else MaterialTheme.colorScheme.primary
                     )
                 )
-            }
-        }
-    }
-}
-
-// -----------------------------------------------------------------------
-// TECNICO VIEW COMPONENTS: Focus on Sensor Status, Errors & Diagnostics
-// -----------------------------------------------------------------------
-@Composable
-fun TecnicoHeaderBanner(activeAlertsCount: Int) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Build,
-                contentDescription = null,
-                tint = Color(0xFFE65100),
-                modifier = Modifier.size(28.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "Vista Exclusiva Técnico · Estado de Sensores y Errores",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = Color(0xFFE65100)
-                )
-                Text(
-                    text = if (activeAlertsCount > 0)
-                        "Atención: $activeAlertsCount error(es) de sensores o terreno pendiente(s)."
-                    else
-                        "Solo estado de los sensores, diagnóstico de hardware e incidencias y errores.",
-                    fontSize = 11.sp,
-                    color = Color(0xFFEF6C00)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun TecnicoErrorsCard(
-    alerts: List<AlertEntity>,
-    onAcknowledge: (AlertEntity) -> Unit
-) {
-    Card(
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = Color(0xFFD32F2F))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Registro de Errores y Alertas Técnicas (${alerts.size})",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            if (alerts.isEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 8.dp)
-                ) {
-                    Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF2E7D32))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Todos los sensores e instrumental operan sin errores detectados.",
-                        fontSize = 12.sp,
-                        color = Color(0xFF2E7D32)
-                    )
-                }
-            } else {
-                alerts.take(3).forEach { alert ->
-                    Surface(
-                        color = Color(0xFFFFEBEE),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = alert.cuartelName,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = Color(0xFFB71C1C)
-                                )
-                                Text(
-                                    text = alert.type,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFD32F2F)
-                                )
-                            }
-                            Text(text = alert.message, fontSize = 11.sp, color = Color(0xFFC62828))
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Button(
-                                onClick = { onAcknowledge(alert) },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Registrar Solución Técnica", fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
             }
         }
     }
@@ -589,6 +490,8 @@ fun TecnicoSensorStatusCard(
     Card(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -603,25 +506,28 @@ fun TecnicoSensorStatusCard(
                     Text(
                         text = status.cuartel.name,
                         style = MaterialTheme.typography.titleMedium,
+                        fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Nodo IoT SCADA · Frecuencia: 5s",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 Surface(
-                    color = if (hasError) Color(0xFFFFEBEE) else Color(0xFFE8F5E9),
-                    shape = RoundedCornerShape(8.dp)
+                    color = if (hasError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
                         text = if (hasError) "REQUIERE ATENCIÓN" else "SENSORES OK",
-                        fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = if (hasError) Color(0xFFC62828) else Color(0xFF2E7D32),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        color = if (hasError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -630,7 +536,8 @@ fun TecnicoSensorStatusCard(
 
             Text(
                 text = "DIAGNÓSTICO DE SENSORES EN TERRENO",
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -649,22 +556,24 @@ fun TecnicoSensorStatusCard(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(if (health.isOk) Color(0xFF2E7D32) else Color(0xFFD32F2F))
+                                .background(if (health.isOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
-                            Text(text = health.sensorName, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(text = health.sensorName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                             Text(
                                 text = health.statusText,
-                                fontSize = 10.sp,
-                                color = if (health.isOk) Color(0xFF2E7D32) else Color(0xFFC62828)
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (health.isOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                             )
                         }
                     }
 
                     Text(
                         text = health.valueText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -674,24 +583,45 @@ fun TecnicoSensorStatusCard(
     }
 }
 
-
-
 @Composable
 fun GerenteSummaryCard(summary: ExecutiveSummary) {
-    ElevatedCard(
+    Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "MÉTRICAS CONSOLIDADAS DEL PREDIO",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "MÉTRICAS CONSOLIDADAS DEL PREDIO",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = "EN VIVO",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -701,7 +631,8 @@ fun GerenteSummaryCard(summary: ExecutiveSummary) {
                     title = "Superficie",
                     value = String.format(Locale.getDefault(), "%.1f Has", summary.totalHectares),
                     subtitle = "4 Cuarteles",
-                    color = Color(0xFF2E7D32),
+                    accentColor = Color(0xFF2E7D32),
+                    icon = Icons.Default.Agriculture,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -709,15 +640,17 @@ fun GerenteSummaryCard(summary: ExecutiveSummary) {
                     title = "Humedad Prom.",
                     value = String.format(Locale.getDefault(), "%.1f%%", summary.avgSoilHumidity),
                     subtitle = "Suelo predial",
-                    color = Color(0xFF0288D1),
+                    accentColor = Color(0xFF0288D1),
+                    icon = Icons.Default.WaterDrop,
                     modifier = Modifier.weight(1f)
                 )
 
                 GerenteKpiBox(
                     title = "Temp. Prom.",
                     value = String.format(Locale.getDefault(), "%.1f °C", summary.avgTemperature),
-                    subtitle = "T° ambiente",
-                    color = if (summary.avgTemperature < 2.0) Color(0xFFD32F2F) else Color(0xFF1565C0),
+                    subtitle = "Ambiente",
+                    accentColor = if (summary.avgTemperature < 2.0) Color(0xFFD32F2F) else Color(0xFFE65100),
+                    icon = Icons.Default.Thermostat,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -731,8 +664,9 @@ fun GerenteSummaryCard(summary: ExecutiveSummary) {
                 GerenteKpiBox(
                     title = "Reserva Agua",
                     value = String.format(Locale.getDefault(), "%.1f%%", summary.avgTankLevel),
-                    subtitle = "Estanques globales",
-                    color = Color(0xFF00796B),
+                    subtitle = "Estanques",
+                    accentColor = Color(0xFF00796B),
+                    icon = Icons.Default.Opacity,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -740,15 +674,17 @@ fun GerenteSummaryCard(summary: ExecutiveSummary) {
                     title = "Caudal Total",
                     value = String.format(Locale.getDefault(), "%.1f L/s", summary.totalFlowRate),
                     subtitle = "Consumo activo",
-                    color = Color(0xFF5D4037),
+                    accentColor = Color(0xFF5D4037),
+                    icon = Icons.Default.Speed,
                     modifier = Modifier.weight(1f)
                 )
 
                 GerenteKpiBox(
                     title = "Actuadores",
-                    value = "${summary.totalActuatorsActive} Activos",
+                    value = "${summary.totalActuatorsActive} Act.",
                     subtitle = "Bombas / Riego",
-                    color = Color(0xFFE65100),
+                    accentColor = Color(0xFFE65100),
+                    icon = Icons.Default.Tune,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -761,22 +697,53 @@ fun GerenteKpiBox(
     title: String,
     value: String,
     subtitle: String,
-    color: Color,
+    accentColor: Color,
+    icon: ImageVector,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = color.copy(alpha = 0.1f),
-        shape = RoundedCornerShape(10.dp),
+        color = accentColor.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f)),
         modifier = modifier
     ) {
         Column(
             modifier = Modifier.padding(10.dp),
             horizontalAlignment = Alignment.Start
         ) {
-            Text(text = title, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = accentColor
+            )
             Spacer(modifier = Modifier.height(2.dp))
-            Text(text = value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = color)
-            Text(text = subtitle, fontSize = 9.sp, color = color.copy(alpha = 0.8f))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 8.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            )
         }
     }
 }
@@ -792,6 +759,8 @@ fun GerenteCuartelSummaryCard(
     Card(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -806,25 +775,28 @@ fun GerenteCuartelSummaryCard(
                     Text(
                         text = status.cuartel.name,
                         style = MaterialTheme.typography.titleMedium,
+                        fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Cultivo: ${status.cuartel.cropType} · Superficie: ${status.cuartel.areaHectares} Has",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "${status.cuartel.cropType} · ${status.cuartel.areaHectares} Has",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 Surface(
-                    color = if (status.activeAlertsCount > 0) Color(0xFFFFEBEE) else Color(0xFFE8F5E9),
-                    shape = RoundedCornerShape(8.dp)
+                    color = if (status.activeAlertsCount > 0) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
-                        text = if (status.activeAlertsCount > 0) "ALERTA (${status.activeAlertsCount})" else "ÓPTIMO",
-                        fontSize = 10.sp,
+                        text = if (status.activeAlertsCount > 0) "ALERTA" else "ÓPTIMO",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = if (status.activeAlertsCount > 0) Color(0xFFC62828) else Color(0xFF2E7D32),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        color = if (status.activeAlertsCount > 0) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -836,39 +808,43 @@ fun GerenteCuartelSummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(text = "Humedad Suelo", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = "HUMEDAD", style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         text = String.format(Locale.getDefault(), "%.1f%%", telemetry?.soilHumidityPercent ?: 0.0),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
                 Column {
-                    Text(text = "Temperatura", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = "TEMP", style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        text = String.format(Locale.getDefault(), "%.1f °C", telemetry?.temperatureCelsius ?: 0.0),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        text = String.format(Locale.getDefault(), "%.1f°C", telemetry?.temperatureCelsius ?: 0.0),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
                 Column {
-                    Text(text = "Estanque", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = "ESTANQUE", style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         text = String.format(Locale.getDefault(), "%.1f%%", telemetry?.tankLevelPercent ?: 0.0),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
                 Column {
-                    Text(text = "Estado Riego", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = "ESTADO", style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         text = if (actuator?.electrovalvulaOpen == true) "REGANDO" else "REPOSO",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = if (actuator?.electrovalvulaOpen == true) Color(0xFF0288D1) else MaterialTheme.colorScheme.onSurface
+                        color = if (actuator?.electrovalvulaOpen == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

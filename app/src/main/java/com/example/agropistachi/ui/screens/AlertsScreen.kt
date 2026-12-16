@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,15 +27,12 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WaterDamage
-import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,13 +46,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.agropistachi.data.local.AlertEntity
-import com.example.agropistachi.data.model.UserRole
 import com.example.agropistachi.ui.AgroAlertaViewModel
-import com.example.agropistachi.ui.components.RoleBadge
+import com.example.agropistachi.ui.components.AgritechButton
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -62,8 +60,6 @@ import java.util.Locale
 @Composable
 fun AlertsScreen(viewModel: AgroAlertaViewModel) {
     val activeAlerts by viewModel.activeAlerts.collectAsState()
-    val allAlerts by viewModel.allAlerts.collectAsState()
-    val userRole by viewModel.currentUserRole.collectAsState()
     var visible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -72,125 +68,196 @@ fun AlertsScreen(viewModel: AgroAlertaViewModel) {
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = tween(500)) + slideInVertically(animationSpec = tween(500), initialOffsetY = { 80 })
+        enter = fadeIn(animationSpec = tween(400)) + slideInVertically(animationSpec = tween(400), initialOffsetY = { 50 })
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-        // Top Simulation Panel (for academic MVP demonstration and on-device test)
-        item {
-            ElevatedCard(
-                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.NotificationsActive,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Simulador de Eventos Críticos de Terreno",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
-                        )
-                    }
-                    Text(
-                        text = "Genera alertas en vivo para probar notificaciones push y respuesta en terreno:",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                viewModel.simulateCriticalAlert("HELADA", "C1", "Cuartel 1 - Paltos Hass")
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0288D1)),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("❄️ Helada", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Button(
-                            onClick = {
-                                viewModel.simulateCriticalAlert("FUGA", "C4", "Cuartel 4 - Cítricos Lemon")
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("💧 Fuga", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Button(
-                            onClick = {
-                                viewModel.simulateCriticalAlert("ESTANQUE", "C2", "Cuartel 2 - Cerezos Lapins")
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE65100)),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("🛢️ Estanque", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Active Alerts Section
-        item {
-            Text(
-                text = "Alertas Activas Pendientes de Atención (${activeAlerts.size})",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        if (activeAlerts.isEmpty()) {
+            // Clean Simulation Trigger Card with Text-Only Buttons
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "SIMULADOR DE CAMPO",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontFamily = FontFamily.Serif,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "Prueba de eventos en vivo",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { viewModel.simulateCriticalAlert("HELADA", "C1", "Cuartel 1") },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0288D1).copy(alpha = 0.25f),
+                                    contentColor = Color.White
+                                ),
+                                border = BorderStroke(1.dp, Color(0xFF0288D1)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                            ) {
+                                Text("Helada", fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = Color.White, maxLines = 1)
+                            }
+
+                            Button(
+                                onClick = { viewModel.simulateCriticalAlert("FUGA", "C4", "Cuartel 4") },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFD32F2F).copy(alpha = 0.25f),
+                                    contentColor = Color.White
+                                ),
+                                border = BorderStroke(1.dp, Color(0xFFD32F2F)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                            ) {
+                                Text("Fuga", fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = Color.White, maxLines = 1)
+                            }
+
+                            Button(
+                                onClick = { viewModel.simulateCriticalAlert("ESTANQUE", "C2", "Cuartel 2") },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFE65100).copy(alpha = 0.25f),
+                                    contentColor = Color.White
+                                ),
+                                border = BorderStroke(1.dp, Color(0xFFE65100)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                            ) {
+                                Text("Estanque", fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = Color.White, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Section Header
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Alertas Activas",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(8.dp)
                     ) {
-                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF2E7D32))
-                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "No hay alertas críticas pendientes. Todo el predio opera bajo norma.",
-                            color = Color(0xFF1B5E20),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            text = "${activeAlerts.size} PENDIENTES",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
             }
-        } else {
-            items(activeAlerts, key = { it.id }) { alert ->
-                AlertItemCard(
-                    alert = alert,
-                    isActive = true,
-                    onAcknowledge = { viewModel.acknowledgeAlert(alert) }
-                )
+
+            if (activeAlerts.isEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text(
+                                    text = "Predio en Estado Normal",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Sin anomalías críticas reportadas.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(activeAlerts, key = { it.id }) { alert ->
+                    AlertItemCard(
+                        alert = alert,
+                        isActive = true,
+                        onAcknowledge = { viewModel.acknowledgeAlert(alert) }
+                    )
+                }
             }
         }
-      }
     }
 }
 
@@ -200,64 +267,70 @@ fun AlertItemCard(
     isActive: Boolean,
     onAcknowledge: () -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
     val formattedTime = dateFormat.format(Date(alert.timestamp))
 
-    val (cardColor, icon, iconColor) = when (alert.type) {
-        "HELADA" -> Triple(Color(0xFFE1F5FE), Icons.Default.AcUnit, Color(0xFF0288D1))
-        "FUGA", "FUGA_OBSTRUCCION" -> Triple(Color(0xFFFFEBEE), Icons.Default.WaterDamage, Color(0xFFD32F2F))
-        else -> Triple(Color(0xFFFFF3E0), Icons.Default.Warning, Color(0xFFE65100))
+    val (_, icon, iconColor) = when (alert.type) {
+        "HELADA" -> Triple(MaterialTheme.colorScheme.surface, Icons.Default.AcUnit, Color(0xFF0288D1))
+        "FUGA", "FUGA_OBSTRUCCION" -> Triple(MaterialTheme.colorScheme.surface, Icons.Default.WaterDamage, Color(0xFFD32F2F))
+        else -> Triple(MaterialTheme.colorScheme.surface, Icons.Default.Warning, Color(0xFFE65100))
     }
 
     Card(
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isActive) cardColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.5.dp, iconColor.copy(alpha = 0.6f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(iconColor.copy(alpha = 0.2f)),
+                            .background(iconColor.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(imageVector = icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(18.dp))
+                        Icon(imageVector = icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
                             text = alert.cuartelName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            maxLines = 1
                         )
                         Text(
                             text = formattedTime,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
                 Surface(
-                    color = if (isActive) iconColor else Color(0xFF78909C),
+                    color = if (isActive) iconColor else MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
-                        text = if (isActive) "ACTIVA" else "ATENDIDA",
-                        color = Color.White,
-                        fontSize = 10.sp,
+                        text = if (isActive) "CRÍTICA" else "ATENDIDA",
+                        color = if (isActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -266,30 +339,29 @@ fun AlertItemCard(
 
             Text(
                 text = alert.message,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
             if (!alert.resolvedBy.isNullOrEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Atendida por: ${alert.resolvedBy}",
-                    fontSize = 11.sp,
-                    color = Color(0xFF2E7D32),
-                    fontWeight = FontWeight.Medium
+                    text = "Atendido por: ${alert.resolvedBy}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
             if (isActive) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(
+                AgritechButton(
+                    text = "Registrar Acción",
                     onClick = onAcknowledge,
-                    colors = ButtonDefaults.buttonColors(containerColor = iconColor),
-                    shape = RoundedCornerShape(8.dp),
+                    icon = Icons.Default.CheckCircle,
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Registrar Acción en Terreno")
-                }
+                )
             }
         }
     }

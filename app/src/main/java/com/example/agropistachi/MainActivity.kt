@@ -6,12 +6,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.History
@@ -25,6 +28,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -49,8 +53,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 
 import com.example.agropistachi.ui.AgroAlertaViewModel
 import com.example.agropistachi.ui.components.ConnectionPill
@@ -160,12 +166,14 @@ fun MainApp(viewModel: AgroAlertaViewModel) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .background(Color(0xFF1B3B1A).copy(alpha = 0.82f))
+                            .background(Color(0xFF0B1310).copy(alpha = 0.88f))
                     )
                     TopAppBar(
                         title = {
                             Text(
-                                text = "AgroAlerta",
+                                text = "AgroAlerta · Agrícola",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -186,77 +194,87 @@ fun MainApp(viewModel: AgroAlertaViewModel) {
                 }
             },
             bottomBar = {
-                NavigationBar {
-                    if (isAsti) {
-                        NavigationBarItem(
-                            selected = selectedTab == 0,
-                            onClick = {
-                                selectedTab = 0
-                                coroutineScope.launch { pagerState.animateScrollToPage(0) }
-                            },
-                            icon = { Icon(imageVector = Icons.Default.Tune, contentDescription = "Configuración") },
-                            label = { Text("Config") }
-                        )
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 12.dp,
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                ) {
+                    NavigationBar(
+                        containerColor = Color.Transparent,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    ) {
+                        if (isAsti) {
+                            NavigationBarItem(
+                                selected = selectedTab == 0,
+                                onClick = {
+                                    selectedTab = 0
+                                    coroutineScope.launch { pagerState.animateScrollToPage(0) }
+                                },
+                                icon = { Icon(imageVector = Icons.Default.Tune, contentDescription = "Configuración") },
+                                label = { Text("CONFIG") }
+                            )
 
-                        NavigationBarItem(
-                            selected = selectedTab == 1,
-                            onClick = {
-                                selectedTab = 1
-                                coroutineScope.launch { pagerState.animateScrollToPage(1) }
-                            },
-                            icon = { Icon(imageVector = Icons.Default.History, contentDescription = "Historial") },
-                            label = { Text("Historial") }
-                        )
+                            NavigationBarItem(
+                                selected = selectedTab == 1,
+                                onClick = {
+                                    selectedTab = 1
+                                    coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                                },
+                                icon = { Icon(imageVector = Icons.Default.History, contentDescription = "Historial") },
+                                label = { Text("HISTORIAL") }
+                            )
 
-                        NavigationBarItem(
-                            selected = selectedTab == 2,
-                            onClick = {
-                                selectedTab = 2
-                                coroutineScope.launch { pagerState.animateScrollToPage(2) }
-                            },
-                            icon = { Icon(imageVector = Icons.Default.Person, contentDescription = "Perfil") },
-                            label = { Text("Perfil") }
-                        )
-                    } else {
-                        NavigationBarItem(
-                            selected = selectedTab == 0,
-                            onClick = {
-                                selectedTab = 0
-                                coroutineScope.launch { pagerState.animateScrollToPage(0) }
-                            },
-                            icon = { Icon(imageVector = Icons.Default.Dashboard, contentDescription = "Dashboard") },
-                            label = { Text("Dashboard") }
-                        )
+                            NavigationBarItem(
+                                selected = selectedTab == 2,
+                                onClick = {
+                                    selectedTab = 2
+                                    coroutineScope.launch { pagerState.animateScrollToPage(2) }
+                                },
+                                icon = { Icon(imageVector = Icons.Default.Person, contentDescription = "Perfil") },
+                                label = { Text("PERFIL") }
+                            )
+                        } else {
+                            NavigationBarItem(
+                                selected = selectedTab == 0,
+                                onClick = {
+                                    selectedTab = 0
+                                    coroutineScope.launch { pagerState.animateScrollToPage(0) }
+                                },
+                                icon = { Icon(imageVector = Icons.Default.Dashboard, contentDescription = "Dashboard") },
+                                label = { Text("DASHBOARD") }
+                            )
 
-                        NavigationBarItem(
-                            selected = selectedTab == 1,
-                            onClick = {
-                                selectedTab = 1
-                                coroutineScope.launch { pagerState.animateScrollToPage(1) }
-                            },
-                            icon = {
-                                if (activeAlerts.isNotEmpty()) {
-                                    BadgedBox(
-                                        badge = { Badge { Text("${activeAlerts.size}") } }
-                                    ) {
+                            NavigationBarItem(
+                                selected = selectedTab == 1,
+                                onClick = {
+                                    selectedTab = 1
+                                    coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                                },
+                                icon = {
+                                    if (activeAlerts.isNotEmpty()) {
+                                        BadgedBox(
+                                            badge = { Badge { Text("${activeAlerts.size}") } }
+                                        ) {
+                                            Icon(imageVector = Icons.Default.Notifications, contentDescription = "Alertas")
+                                        }
+                                    } else {
                                         Icon(imageVector = Icons.Default.Notifications, contentDescription = "Alertas")
                                     }
-                                } else {
-                                    Icon(imageVector = Icons.Default.Notifications, contentDescription = "Alertas")
-                                }
-                            },
-                            label = { Text("Alertas") }
-                        )
+                                },
+                                label = { Text("ALERTAS") }
+                            )
 
-                        NavigationBarItem(
-                            selected = selectedTab == 2,
-                            onClick = {
-                                selectedTab = 2
-                                coroutineScope.launch { pagerState.animateScrollToPage(2) }
-                            },
-                            icon = { Icon(imageVector = Icons.Default.Person, contentDescription = "Perfil") },
-                            label = { Text("Perfil") }
-                        )
+                            NavigationBarItem(
+                                selected = selectedTab == 2,
+                                onClick = {
+                                    selectedTab = 2
+                                    coroutineScope.launch { pagerState.animateScrollToPage(2) }
+                                },
+                                icon = { Icon(imageVector = Icons.Default.Person, contentDescription = "Perfil") },
+                                label = { Text("PERFIL") }
+                            )
+                        }
                     }
                 }
             },
