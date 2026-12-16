@@ -126,7 +126,7 @@ fun ProfileScreen(viewModel: AgroAlertaViewModel) {
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
-                            text = "Editar Datos de Perfil (SQLite Room)",
+                            text = "Editar Datos de Perfil (Cloud Firestore)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
@@ -256,9 +256,10 @@ fun ProfileScreen(viewModel: AgroAlertaViewModel) {
                                 "• Cliente: Agrícola FRUTIS (Predio Buin)\n" +
                                 "• Plataforma Central: SCADA / Firebase Cloud\n" +
                                 "• Arquitectura Móvil: MVVM + Jetpack Compose + Material Design 3\n" +
-                                "• Persistencia: Room Database (SQLite Offline Cache & Users)\n" +
+                                "• Base de Datos Cloud: Cloud Firestore (NoSQL)\n" +
+                                "• Conectividad Red: Retrofit (API REST Backend)\n" +
                                 "• Sincronización: Firebase Firestore Realtime Cloud\n" +
-                                "• Versión MVP: 1.0.0 (Release Build)",
+                                "• Versión MVP: 3.0.0 (Cloud Firestore & Retrofit Build)",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 18.sp

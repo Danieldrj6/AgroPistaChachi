@@ -155,7 +155,7 @@ fun SettingsScreen(viewModel: AgroAlertaViewModel) {
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B5E20)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(text = "Guardar Umbrales en Room SQLite")
+                        Text(text = "Guardar Umbrales en Firestore")
                     }
                 }
             }
@@ -259,9 +259,10 @@ fun SettingsScreen(viewModel: AgroAlertaViewModel) {
                                 "• Cliente: Agrícola FRUTIS (Predio Buin)\n" +
                                 "• Plataforma Central: SCADA / Firebase Cloud\n" +
                                 "• Arquitectura Móvil: MVVM + Jetpack Compose + Material Design 3\n" +
-                                "• Persistencia: Room Database (SQLite Offline Cache & Thresholds)\n" +
+                                "• Base de Datos Cloud: Cloud Firestore (NoSQL)\n" +
+                                "• Conectividad Red: Retrofit (API REST Backend)\n" +
                                 "• Sincronización: Firebase Firestore Realtime Cloud\n" +
-                                "• Versión MVP: 1.0.0 (Release Build)",
+                                "• Versión MVP: 3.0.0 (Cloud Firestore & Retrofit Build)",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 18.sp

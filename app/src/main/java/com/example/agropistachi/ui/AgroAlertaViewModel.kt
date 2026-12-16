@@ -159,8 +159,14 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.seedDefaultUsersIfNeeded()
             repository.seedDefaultThresholdsIfNeeded()
+            val savedUser = repository.getSavedUser()
+            if (savedUser != null) {
+                _currentUser.value = savedUser
+                try {
+                    _currentUserRole.value = UserRole.valueOf(savedUser.roleName)
+                } catch (_: Exception) {}
+            }
         }
-        // Initial sync to populate Room database with initial readings & alerts
         syncData()
     }
 
@@ -201,6 +207,7 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
             if (user != null) {
                 repository.logEvent(user.fullName, "Cerró sesión")
             }
+            repository.logout()
             _currentUser.value = null
             _userMessage.value = "Sesión cerrada correctamente"
         }
@@ -212,7 +219,7 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
             val updated = current.copy(fullName = fullName, email = email, phone = phone)
             repository.updateUser(updated)
             _currentUser.value = updated
-            _userMessage.value = "Perfil actualizado en SQLite (Room)"
+            _userMessage.value = "Perfil actualizado en Cloud Firestore"
         }
     }
 
@@ -231,7 +238,7 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
     fun toggleTelemetrySimulation() {
         val newState = !isSimulatingTelemetry.value
         repository.toggleTelemetrySimulation(newState)
-        _userMessage.value = if (newState) "📡 Simulador IoT activado (Room ↔ Firestore)" else "Simulador IoT detenido"
+        _userMessage.value = if (newState) "📡 Simulador IoT activado (Retrofit ↔ Firestore)" else "Simulador IoT detenido"
     }
 
     fun selectCuartel(cuartelId: String?) {
