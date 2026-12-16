@@ -5,10 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,10 +22,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -107,51 +103,13 @@ fun LoginScreen(viewModel: AgroAlertaViewModel) {
                             color = Color(0xFF1B5E20)
                         )
                         Text(
-                            text = "Acceso por Roles al Sistema de Telemetría",
+                            text = "Sistema de Control y Telemetría Predial",
                             fontSize = 12.sp,
                             color = Color.Gray,
                             textAlign = TextAlign.Center
                         )
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Fast Role Login Selection
-                        Text(
-                            text = "Seleccionar cuenta de acceso por Rol:",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                QuickLoginButton("Supervisor", "supervisor", "1234", Color(0xFF2E7D32), modifier = Modifier.weight(1f)) { u, p ->
-                                    username = u; password = p; viewModel.login(u, p) { _, err -> errorMessage = err }
-                                }
-                                QuickLoginButton("Técnico", "tecnico", "1234", Color(0xFFE65100), modifier = Modifier.weight(1f)) { u, p ->
-                                    username = u; password = p; viewModel.login(u, p) { _, err -> errorMessage = err }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                QuickLoginButton("Gerente", "gerencia", "1234", Color(0xFF1565C0), modifier = Modifier.weight(1f)) { u, p ->
-                                    username = u; password = p; viewModel.login(u, p) { _, err -> errorMessage = err }
-                                }
-                                QuickLoginButton("ASTI", "asti", "1234", Color(0xFF4A148C), modifier = Modifier.weight(1f)) { u, p ->
-                                    username = u; password = p; viewModel.login(u, p) { _, err -> errorMessage = err }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-                        HorizontalDivider()
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(24.dp))
 
                         OutlinedTextField(
                             value = username,
@@ -208,24 +166,5 @@ fun LoginScreen(viewModel: AgroAlertaViewModel) {
                 }
             }
         }
-    }
-}
-
-@Composable
-fun QuickLoginButton(
-    label: String,
-    user: String,
-    pass: String,
-    color: Color,
-    modifier: Modifier = Modifier,
-    onClick: (String, String) -> Unit
-) {
-    OutlinedButton(
-        onClick = { onClick(user, pass) },
-        shape = RoundedCornerShape(8.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
-        modifier = modifier
-    ) {
-        Text(text = label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
