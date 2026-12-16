@@ -1,19 +1,20 @@
 package com.example.agropistachi.data.remote
 
 import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
 
-    private const val BASE_URL = "http://localhost:3000"
+    private const val BASE_URL = "https://api.agricolafrutis.cl/"
 
     private val okHttpClient: OkHttpClient by lazy {
+        val logging = HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BODY
+        }
         OkHttpClient.Builder()
-            .addInterceptor { chain ->
-                val request = chain.request().newBuilder().build()
-                chain.proceed(request)
-            }
+            .addInterceptor(logging)
             .build()
     }
 

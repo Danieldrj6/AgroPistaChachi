@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "299710734751",
+    "project_id": "agropistachi",
+    "storage_bucket": "agropistachi.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:299710734751:android:de0e5c68e6bcb4930fddaa",
+        "android_client_info": {
+          "package_name": "com.example.agropistachi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAX8n-_yH8lyP3gBr7wSUT_KQ_pkpN-m8w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

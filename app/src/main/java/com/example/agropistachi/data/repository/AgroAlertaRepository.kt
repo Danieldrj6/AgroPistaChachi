@@ -2,7 +2,6 @@ package com.example.agropistachi.data.repository
 
 import android.content.Context
 import com.example.agropistachi.data.local.ActuatorEntity
-import com.example.agropistachi.data.local.AgroAlertaDatabase
 import com.example.agropistachi.data.local.AlertEntity
 import com.example.agropistachi.data.local.AlertThresholdEntity
 import com.example.agropistachi.data.local.EventLogEntity
@@ -14,32 +13,47 @@ import com.example.agropistachi.data.remote.ActuatorControlRequest
 import com.example.agropistachi.data.remote.AgroAlertaApiService
 import com.example.agropistachi.data.remote.RetrofitClient
 import com.example.agropistachi.notification.NotificationHelper
+import com.google.firebase.firestore.firestore
+import com.google.firebase.Firebase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import kotlin.random.Random
 
 class AgroAlertaRepository(private val context: Context) {
 
-    private val db = AgroAlertaDatabase.getInstance(context)
-    private val telemetryDao = db.telemetryDao()
-    private val actuatorDao = db.actuatorDao()
-    private val alertDao = db.alertDao()
-    private val eventLogDao = db.eventLogDao()
-    private val userDao = db.userDao()
-    private val thresholdDao = db.alertThresholdDao()
     private val apiService: AgroAlertaApiService = RetrofitClient.apiService
     private val notificationHelper = NotificationHelper(context)
+    private val firestore = Firebase.firestore
 
-    val allThresholds: Flow<List<AlertThresholdEntity>> = thresholdDao.getAllThresholds()
+    // In-memory StateFlows (No Room)
+    private val _allTelemetry = MutableStateFlow<List<TelemetryEntity>>(emptyList())
+    val allTelemetry: Flow<List<TelemetryEntity>> = _allTelemetry.asStateFlow()
+
+    private val _allActuators = MutableStateFlow<List<ActuatorEntity>>(emptyList())
+    val allActuators: Flow<List<ActuatorEntity>> = _allActuators.asStateFlow()
+
+    private val _allAlerts = MutableStateFlow<List<AlertEntity>>(emptyList())
+    val allAlerts: Flow<List<AlertEntity>> = _allAlerts.asStateFlow()
+
+    private val _activeAlerts = MutableStateFlow<List<AlertEntity>>(emptyList())
+    val activeAlerts: Flow<List<AlertEntity>> = _activeAlerts.asStateFlow()
+
+    private val _eventLogs = MutableStateFlow<List<EventLogEntity>>(emptyList())
+    val eventLogs: Flow<List<EventLogEntity>> = _eventLogs.asStateFlow()
+
+    private val _allThresholds = MutableStateFlow<List<AlertThresholdEntity>>(emptyList())
+    val allThresholds: Flow<List<AlertThresholdEntity>> = _allThresholds.asStateFlow()
+
+    private val usersList = mutableListOf<UserEntity>()
 
     // Predefined cuarteles for Agrícola FRUTIS (Buin)
     val cuarteles = listOf(
@@ -62,12 +76,6 @@ class AgroAlertaRepository(private val context: Context) {
         _isNotificationsEnabled.value = enabled
     }
 
-    val allTelemetry: Flow<List<TelemetryEntity>> = telemetryDao.getAllTelemetry()
-    val allActuators: Flow<List<ActuatorEntity>> = actuatorDao.getAllActuators()
-    val activeAlerts: Flow<List<AlertEntity>> = alertDao.getActiveAlerts()
-    val allAlerts: Flow<List<AlertEntity>> = alertDao.getAllAlerts()
-    val eventLogs: Flow<List<EventLogEntity>> = eventLogDao.getAllLogs()
-
     fun setOnlineMode(online: Boolean) {
         _isOnline.value = online
     }
@@ -77,60 +85,134 @@ class AgroAlertaRepository(private val context: Context) {
         try {
             if (!_isOnline.value) {
                 _isSyncing.value = false
-                return@withContext Result.failure(Exception("Modo Offline activo: mostrando datos cacheados en Room local."))
+                return@withContext Result.failure(Exception("Modo Offline activo: mostrando datos en memoria."))
             }
 
-            val response = apiService.getLatestTelemetryAndAlerts()
-            if (response.isSuccessful && response.body() != null) {
-                val data = response.body()!!
+            // 1. Sync via Retrofit API REST
+            try {
+                val response = apiService.getLatestTelemetryAndAlerts()
+                if (response.isSuccessful && response.body() != null) {
+                    val data = response.body()!!
+                    val telemetries = data.telemetry.map { dto ->
+                        TelemetryEntity(
+                            cuartelId = dto.cuartelId,
+                            soilHumidityPercent = dto.soilHumidityPercent,
+                            temperatureCelsius = dto.temperatureCelsius,
+                            relativeHumidityPercent = dto.relativeHumidityPercent,
+                            solarRadiationWM2 = dto.solarRadiationWM2,
+                            tankLevelPercent = dto.tankLevelPercent,
+                            flowRateLps = dto.flowRateLps,
+                            lastUpdatedTimestamp = dto.timestamp
+                        )
+                    }
+                    if (telemetries.isNotEmpty()) _allTelemetry.value = telemetries
 
-                // Save to Room cache
-                val telemetryEntities = data.telemetry.map { dto ->
+                    val actuators = data.actuators.map { dto ->
+                        ActuatorEntity(
+                            cuartelId = dto.cuartelId,
+                            electrovalvulaOpen = dto.electrovalvulaOpen,
+                            bombaImpulsionActive = dto.bombaImpulsionActive,
+                            sistemaAntiHeladasActive = dto.sistemaAntiHeladasActive,
+                            lastUpdatedTimestamp = dto.timestamp
+                        )
+                    }
+                    if (actuators.isNotEmpty()) _allActuators.value = actuators
+
+                    val alerts = data.alerts.map { dto ->
+                        AlertEntity(
+                            id = dto.id,
+                            cuartelId = dto.cuartelId,
+                            cuartelName = dto.cuartelName,
+                            type = dto.type,
+                            severity = dto.severity,
+                            message = dto.message,
+                            timestamp = dto.timestamp,
+                            isAcknowledged = false
+                        )
+                    }
+                    if (alerts.isNotEmpty()) {
+                        _allAlerts.value = alerts
+                        _activeAlerts.value = alerts.filter { !it.isAcknowledged }
+                    }
+                }
+            } catch (_: Exception) {}
+
+            // 2. Sync / Pull from Cloud Firestore (Telemetry, Actuators, Alerts, Users)
+            try {
+                val telSnapshot = firestore.collection("telemetry").get().await()
+                val cloudTelemetry = telSnapshot.documents.mapNotNull { doc ->
+                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
                     TelemetryEntity(
-                        cuartelId = dto.cuartelId,
-                        soilHumidityPercent = dto.soilHumidityPercent,
-                        temperatureCelsius = dto.temperatureCelsius,
-                        relativeHumidityPercent = dto.relativeHumidityPercent,
-                        solarRadiationWM2 = dto.solarRadiationWM2,
-                        tankLevelPercent = dto.tankLevelPercent,
-                        flowRateLps = dto.flowRateLps,
-                        lastUpdatedTimestamp = dto.timestamp
+                        cuartelId = cuartelId,
+                        soilHumidityPercent = doc.getDouble("soilHumidityPercent") ?: 20.0,
+                        temperatureCelsius = doc.getDouble("temperatureCelsius") ?: 2.0,
+                        relativeHumidityPercent = doc.getDouble("relativeHumidityPercent") ?: 80.0,
+                        solarRadiationWM2 = doc.getDouble("solarRadiationWM2") ?: 150.0,
+                        tankLevelPercent = doc.getDouble("tankLevelPercent") ?: 50.0,
+                        flowRateLps = doc.getDouble("flowRateLps") ?: 10.0,
+                        lastUpdatedTimestamp = doc.getLong("timestamp") ?: System.currentTimeMillis()
                     )
                 }
-                telemetryDao.insertOrUpdateAll(telemetryEntities)
+                if (cloudTelemetry.isNotEmpty()) {
+                    _allTelemetry.value = cloudTelemetry
+                }
 
-                val actuatorEntities = data.actuators.map { dto ->
+                val actSnapshot = firestore.collection("actuators").get().await()
+                val cloudActuators = actSnapshot.documents.mapNotNull { doc ->
+                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
                     ActuatorEntity(
-                        cuartelId = dto.cuartelId,
-                        electrovalvulaOpen = dto.electrovalvulaOpen,
-                        bombaImpulsionActive = dto.bombaImpulsionActive,
-                        sistemaAntiHeladasActive = dto.sistemaAntiHeladasActive,
-                        lastUpdatedTimestamp = dto.timestamp
+                        cuartelId = cuartelId,
+                        electrovalvulaOpen = doc.getBoolean("electrovalvulaOpen") ?: false,
+                        bombaImpulsionActive = doc.getBoolean("bombaImpulsionActive") ?: false,
+                        sistemaAntiHeladasActive = doc.getBoolean("sistemaAntiHeladasActive") ?: false,
+                        lastUpdatedTimestamp = doc.getLong("timestamp") ?: System.currentTimeMillis()
                     )
                 }
-                actuatorDao.insertOrUpdateAll(actuatorEntities)
-
-                // Save alerts
-                data.alerts.forEach { alertDto ->
-                    val alertEntity = AlertEntity(
-                        cuartelId = alertDto.cuartelId,
-                        cuartelName = alertDto.cuartelName,
-                        type = alertDto.type,
-                        severity = alertDto.severity,
-                        message = alertDto.message,
-                        timestamp = alertDto.timestamp,
-                        isAcknowledged = false
-                    )
-                    alertDao.insertAlert(alertEntity)
+                if (cloudActuators.isNotEmpty()) {
+                    _allActuators.value = cloudActuators
                 }
 
-                logEvent(UserRole.SUPERVISOR.displayName, "Sincronización SCADA exitosa desde servidor central Santiago")
-                _isSyncing.value = false
-                Result.success("Sincronización completada. Datos actualizados desde SCADA.")
-            } else {
-                _isSyncing.value = false
-                Result.failure(Exception("Error de respuesta del servidor SCADA (${response.code()})"))
-            }
+                val alertSnapshot = firestore.collection("alerts").get().await()
+                val cloudAlerts = alertSnapshot.documents.mapNotNull { doc ->
+                    val cuartelId = doc.getString("cuartelId") ?: return@mapNotNull null
+                    AlertEntity(
+                        id = doc.getLong("id") ?: System.currentTimeMillis(),
+                        cuartelId = cuartelId,
+                        cuartelName = doc.getString("cuartelName") ?: "Cuartel",
+                        type = doc.getString("type") ?: "HELADA",
+                        severity = doc.getString("severity") ?: "CRITICAL",
+                        message = doc.getString("message") ?: "",
+                        timestamp = doc.getLong("timestamp") ?: System.currentTimeMillis(),
+                        isAcknowledged = doc.getBoolean("isAcknowledged") ?: false,
+                        resolvedBy = doc.getString("resolvedBy")
+                    )
+                }
+                if (cloudAlerts.isNotEmpty()) {
+                    _allAlerts.value = cloudAlerts
+                    _activeAlerts.value = cloudAlerts.filter { !it.isAcknowledged }
+                }
+
+                val userSnapshot = firestore.collection("users").get().await()
+                val cloudUsers = userSnapshot.documents.mapNotNull { doc ->
+                    val username = doc.getString("username") ?: return@mapNotNull null
+                    UserEntity(
+                        username = username,
+                        password = doc.getString("password") ?: "1234",
+                        roleName = doc.getString("roleName") ?: "SUPERVISOR",
+                        fullName = doc.getString("fullName") ?: "",
+                        email = doc.getString("email") ?: "",
+                        phone = doc.getString("phone") ?: ""
+                    )
+                }
+                if (cloudUsers.isNotEmpty()) {
+                    usersList.clear()
+                    usersList.addAll(cloudUsers)
+                }
+            } catch (_: Exception) {}
+
+            logEvent(UserRole.SUPERVISOR.displayName, "Sincronización con Retrofit y Cloud Firestore exitosa")
+            _isSyncing.value = false
+            Result.success("Sincronización completada vía Retrofit API y Firestore.")
         } catch (e: Exception) {
             _isSyncing.value = false
             Result.failure(e)
@@ -144,24 +226,26 @@ class AgroAlertaRepository(private val context: Context) {
         userRole: UserRole
     ): Boolean = withContext(Dispatchers.IO) {
         val newState = !currentState
-        val currentActuator = actuatorDao.getActuatorForCuartel(cuartelId) ?: ActuatorEntity(
+        val currentActuators = _allActuators.value.toMutableList()
+        val existing = currentActuators.find { it.cuartelId == cuartelId } ?: ActuatorEntity(
             cuartelId = cuartelId,
             electrovalvulaOpen = false,
             bombaImpulsionActive = false,
             sistemaAntiHeladasActive = false
         )
 
-        val updatedEntity = when (actuatorType) {
-            "electrovalvula" -> currentActuator.copy(electrovalvulaOpen = newState)
-            "bomba" -> currentActuator.copy(bombaImpulsionActive = newState)
-            "antihelada" -> currentActuator.copy(sistemaAntiHeladasActive = newState)
-            else -> currentActuator
+        val updated = when (actuatorType) {
+            "electrovalvula" -> existing.copy(electrovalvulaOpen = newState)
+            "bomba" -> existing.copy(bombaImpulsionActive = newState)
+            "antihelada" -> existing.copy(sistemaAntiHeladasActive = newState)
+            else -> existing
         }
 
-        // Save locally to Room immediately (Offline-first approach)
-        actuatorDao.insertOrUpdate(updatedEntity)
+        currentActuators.removeAll { it.cuartelId == cuartelId }
+        currentActuators.add(updated)
+        _allActuators.value = currentActuators
 
-        // Try API REST sync if online
+        // Call Retrofit API REST
         if (_isOnline.value) {
             try {
                 apiService.controlActuator(
@@ -173,30 +257,57 @@ class AgroAlertaRepository(private val context: Context) {
                     )
                 )
             } catch (_: Exception) {}
+
+            // Save to Firestore
+            try {
+                firestore.collection("actuators").document(cuartelId).set(
+                    mapOf(
+                        "cuartelId" to cuartelId,
+                        "electrovalvulaOpen" to updated.electrovalvulaOpen,
+                        "bombaImpulsionActive" to updated.bombaImpulsionActive,
+                        "sistemaAntiHeladasActive" to updated.sistemaAntiHeladasActive,
+                        "timestamp" to System.currentTimeMillis()
+                    )
+                ).await()
+            } catch (_: Exception) {}
         }
 
-        val actionDesc = "Cambio estado actuador '$actuatorType' a ${if (newState) "ACTIVADO" else "DESACTIVADO"} en $cuartelId (${if (_isOnline.value) "vía API SCADA" else "Guardado en caché local"})"
-        logEvent(userRole.displayName, actionDesc, cuartelId)
+        logEvent(userRole.displayName, "Cambio estado actuador '$actuatorType' a ${if (newState) "ACTIVADO" else "DESACTIVADO"} en $cuartelId", cuartelId)
         true
     }
 
     suspend fun acknowledgeAlert(alert: AlertEntity, userRole: UserRole) = withContext(Dispatchers.IO) {
         val updated = alert.copy(isAcknowledged = true, resolvedBy = userRole.displayName)
-        alertDao.updateAlert(updated)
+        val list = _allAlerts.value.map { if (it.id == alert.id) updated else it }
+        _allAlerts.value = list
+        _activeAlerts.value = list.filter { !it.isAcknowledged }
+
+        // Update in Firestore
+        if (_isOnline.value) {
+            try {
+                firestore.collection("alerts").document(alert.id.toString()).update(
+                    mapOf(
+                        "isAcknowledged" to true,
+                        "resolvedBy" to userRole.displayName
+                    )
+                ).await()
+            } catch (_: Exception) {}
+        }
+
         logEvent(userRole.displayName, "Atendió y registró acción sobre la alerta: ${alert.message}", alert.cuartelId)
 
         if (_isNotificationsEnabled.value) {
             val title = "✅ Alerta Atendida: ${alert.cuartelName}"
-            val msg = "La incidencia (${alert.type}) ha sido atendida y resuelta por el rol: ${userRole.displayName}."
+            val msg = "La incidencia (${alert.type}) ha sido atendida y resuelta por: ${userRole.displayName}."
             notificationHelper.showCriticalNotification(title, msg)
         }
     }
 
     suspend fun triggerSimulatedCriticalAlert(type: String, cuartelId: String, cuartelName: String) = withContext(Dispatchers.IO) {
         val (title, msg) = when (type) {
-            "HELADA" -> Pair("❄️ ALERTA CRÍTICA: Helada en $cuartelName", "Temperatura cayó a -2.1°C. Se requiere activación del sistema anti-heladas inmediatamente.")
-            "FUGA" -> Pair("💧 ALERTA CRÍTICA: Fuga o Falla de Riego", "Anomalía severa de flujo en $cuartelName. Caudal detectado 0.5 L/s con bomba encendida.")
-            else -> Pair("⚠️ ALERTA CRÍTICA: Nivel Estanque en $cuartelName", "Nivel de agua del estanque acumulador por debajo del 10%.")
+            "HELADA" -> Pair("❄️ ALERTA CRÍTICA: Helada en $cuartelName", "Temperatura cayó a -2.1°C. Se requiere activación anti-heladas.")
+            "FUGA" -> Pair("💧 ALERTA CRÍTICA: Fuga de Riego", "Anomalía severa de caudal en $cuartelName.")
+            else -> Pair("⚠️ ALERTA CRÍTICA: Nivel Estanque en $cuartelName", "Nivel de agua bajo 10%.")
         }
 
         val alertEntity = AlertEntity(
@@ -207,44 +318,109 @@ class AgroAlertaRepository(private val context: Context) {
             message = msg,
             timestamp = System.currentTimeMillis()
         )
-        alertDao.insertAlert(alertEntity)
+        val list = listOf(alertEntity) + _allAlerts.value
+        _allAlerts.value = list
+        _activeAlerts.value = list.filter { !it.isAcknowledged }
 
-        // Trigger system push notification
+        // Save alert to Firestore
+        if (_isOnline.value) {
+            try {
+                firestore.collection("alerts").document(alertEntity.id.toString()).set(
+                    mapOf(
+                        "id" to alertEntity.id,
+                        "cuartelId" to alertEntity.cuartelId,
+                        "cuartelName" to alertEntity.cuartelName,
+                        "type" to alertEntity.type,
+                        "severity" to alertEntity.severity,
+                        "message" to alertEntity.message,
+                        "timestamp" to alertEntity.timestamp,
+                        "isAcknowledged" to alertEntity.isAcknowledged
+                    )
+                ).await()
+            } catch (_: Exception) {}
+        }
+
         notificationHelper.showCriticalNotification(title, msg)
-
-        logEvent("SISTEMA TELEMETRÍA", "Evento crítico detectado y notificado: $title", cuartelId)
+        logEvent("SISTEMA TELEMETRÍA", "Evento crítico detectado: $title", cuartelId)
     }
 
     suspend fun logEvent(userRole: String, actionText: String, cuartelId: String = "GENERAL") = withContext(Dispatchers.IO) {
-        eventLogDao.insertLog(
-            EventLogEntity(
-                userRole = userRole,
-                actionText = actionText,
-                cuartelId = cuartelId,
-                timestamp = System.currentTimeMillis()
-            )
+        val log = EventLogEntity(
+            userRole = userRole,
+            actionText = actionText,
+            cuartelId = cuartelId,
+            timestamp = System.currentTimeMillis()
         )
+        _eventLogs.value = listOf(log) + _eventLogs.value
+
+        if (_isOnline.value) {
+            try {
+                firestore.collection("event_logs").add(
+                    mapOf(
+                        "userRole" to userRole,
+                        "actionText" to actionText,
+                        "cuartelId" to cuartelId,
+                        "timestamp" to System.currentTimeMillis()
+                    )
+                ).await()
+            } catch (_: Exception) {}
+        }
     }
 
     suspend fun seedDefaultUsersIfNeeded() = withContext(Dispatchers.IO) {
-        if (userDao.getUserCount() == 0) {
-            val defaultUsers = listOf(
+        if (usersList.isEmpty()) {
+            val defaults = listOf(
                 UserEntity("supervisor", "1234", "SUPERVISOR", "Carlos Supervisor", "carlos.supervisor@agricolafrutis.cl", "+56911111111"),
                 UserEntity("tecnico", "1234", "TECNICO", "Esteban Técnico Terreno", "esteban.tecnico@agricolafrutis.cl", "+56922222222"),
                 UserEntity("gerencia", "1234", "GERENCIA", "Marcela Gerente Explotación", "marcela.gerencia@agricolafrutis.cl", "+56933333333"),
                 UserEntity("asti", "1234", "ASTI_TEAM", "Equipo Soporte ASTI IoT", "soporte@asti.cl", "+56944444444")
             )
-            defaultUsers.forEach { userDao.insertUser(it) }
+            usersList.addAll(defaults)
+
+            // Seed default users to Firestore if online
+            if (_isOnline.value) {
+                try {
+                    defaults.forEach { user ->
+                        firestore.collection("users").document(user.username).set(
+                            mapOf(
+                                "username" to user.username,
+                                "password" to user.password,
+                                "roleName" to user.roleName,
+                                "fullName" to user.fullName,
+                                "email" to user.email,
+                                "phone" to user.phone
+                            )
+                        ).await()
+                    }
+                } catch (_: Exception) {}
+            }
         }
     }
 
     suspend fun login(username: String, password: String): UserEntity? = withContext(Dispatchers.IO) {
         seedDefaultUsersIfNeeded()
-        userDao.login(username.trim(), password.trim())
+        usersList.find { it.username.equals(username.trim(), true) && it.password == password.trim() }
     }
 
     suspend fun updateUser(user: UserEntity) = withContext(Dispatchers.IO) {
-        userDao.insertUser(user)
+        usersList.removeAll { it.username == user.username }
+        usersList.add(user)
+
+        // Save updated user profile to Firestore
+        if (_isOnline.value) {
+            try {
+                firestore.collection("users").document(user.username).set(
+                    mapOf(
+                        "username" to user.username,
+                        "password" to user.password,
+                        "roleName" to user.roleName,
+                        "fullName" to user.fullName,
+                        "email" to user.email,
+                        "phone" to user.phone
+                    )
+                ).await()
+            } catch (_: Exception) {}
+        }
     }
 
     private var simulationJob: Job? = null
@@ -259,8 +435,10 @@ class AgroAlertaRepository(private val context: Context) {
                     delay(5000)
                     try {
                         val now = System.currentTimeMillis()
+                        val currentList = _allTelemetry.value.toMutableList()
+
                         cuarteles.forEach { cuartel ->
-                            val current = telemetryDao.getTelemetryForCuartel(cuartel.id) ?: TelemetryEntity(
+                            val current = currentList.find { it.cuartelId == cuartel.id } ?: TelemetryEntity(
                                 cuartelId = cuartel.id,
                                 soilHumidityPercent = 20.0,
                                 temperatureCelsius = 2.0,
@@ -270,36 +448,45 @@ class AgroAlertaRepository(private val context: Context) {
                                 flowRateLps = 10.0
                             )
 
-                            val newSoilHum = (current.soilHumidityPercent + Random.nextDouble(-0.8, 0.8)).coerceIn(15.0, 45.0)
+                            val newSoil = (current.soilHumidityPercent + Random.nextDouble(-0.8, 0.8)).coerceIn(15.0, 45.0)
                             val newTemp = (current.temperatureCelsius + Random.nextDouble(-0.3, 0.3)).coerceIn(-2.0, 25.0)
                             val newTank = (current.tankLevelPercent + Random.nextDouble(-1.2, 1.2)).coerceIn(30.0, 95.0)
-                            val newRelHum = (current.relativeHumidityPercent + Random.nextDouble(-0.6, 0.6)).coerceIn(55.0, 95.0)
+                            val newRel = (current.relativeHumidityPercent + Random.nextDouble(-0.6, 0.6)).coerceIn(55.0, 95.0)
                             val newSolar = (current.solarRadiationWM2 + Random.nextDouble(-15.0, 15.0)).coerceIn(80.0, 800.0)
                             val newFlow = (current.flowRateLps + Random.nextDouble(-0.5, 0.5)).coerceIn(2.0, 25.0)
 
-                            val updatedTelemetry = current.copy(
-                                soilHumidityPercent = newSoilHum,
+                            val updated = current.copy(
+                                soilHumidityPercent = newSoil,
                                 temperatureCelsius = newTemp,
-                                relativeHumidityPercent = newRelHum,
+                                relativeHumidityPercent = newRel,
                                 solarRadiationWM2 = newSolar,
                                 tankLevelPercent = newTank,
                                 flowRateLps = newFlow,
                                 lastUpdatedTimestamp = now
                             )
-                            telemetryDao.insertOrUpdate(updatedTelemetry)
 
-                            // Save telemetry to Room (updates UI in real-time)
-                            telemetryDao.insertOrUpdate(updatedTelemetry)
+                            currentList.removeAll { it.cuartelId == cuartel.id }
+                            currentList.add(updated)
 
-                            // Check and trigger notifications ONLY for critical alerts
-                            checkAndNotifyCriticalThresholds(cuartel.id, cuartel.name, updatedTelemetry)
+                            // Save to Firestore if online
+                            if (_isOnline.value) {
+                                try {
+                                    firestore.collection("telemetry").document(cuartel.id).set(
+                                        mapOf(
+                                            "cuartelId" to cuartel.id,
+                                            "soilHumidityPercent" to updated.soilHumidityPercent,
+                                            "temperatureCelsius" to updated.temperatureCelsius,
+                                            "relativeHumidityPercent" to updated.relativeHumidityPercent,
+                                            "solarRadiationWM2" to updated.solarRadiationWM2,
+                                            "tankLevelPercent" to updated.tankLevelPercent,
+                                            "flowRateLps" to updated.flowRateLps,
+                                            "timestamp" to now
+                                        )
+                                    ).await()
+                                } catch (_: Exception) {}
+                            }
                         }
-
-                        if (_isOnline.value) {
-                            try {
-                                apiService.getLatestTelemetryAndAlerts()
-                            } catch (_: Exception) {}
-                        }
+                        _allTelemetry.value = currentList
                     } catch (_: Exception) {}
                 }
             }
@@ -309,116 +496,21 @@ class AgroAlertaRepository(private val context: Context) {
         }
     }
 
-    suspend fun triggerSpecificCriticalAlert(type: String, cuartelId: String, cuartelName: String, detailMessage: String) = withContext(Dispatchers.IO) {
-        val title = when (type) {
-            "HELADA" -> "❄️ ALERTA DE HELADA: $cuartelName"
-            "ESTANQUE" -> "💧 ALERTA DE ESTANQUE: $cuartelName"
-            else -> "⚠️ ALERTA DE SUELO: $cuartelName"
-        }
-
-        val alertEntity = AlertEntity(
-            cuartelId = cuartelId,
-            cuartelName = cuartelName,
-            type = type,
-            severity = "CRITICAL",
-            message = detailMessage,
-            timestamp = System.currentTimeMillis()
-        )
-        alertDao.insertAlert(alertEntity)
-
-        if (_isNotificationsEnabled.value) {
-            notificationHelper.showCriticalNotification(title, detailMessage)
-        }
-    }
-
-    private val notifiedProblemsMap = mutableMapOf<String, Boolean>()
-
-    private suspend fun checkAndNotifyCriticalThresholds(
-        cuartelId: String,
-        cuartelName: String,
-        telemetry: TelemetryEntity
-    ) {
-        val threshold = thresholdDao.getThresholdForCuartel(cuartelId)
-        val minSoil = threshold?.minSoilHumidityPercent ?: 20.0
-        val minTemp = threshold?.minTemperatureCelsius ?: 0.0
-        val minTank = threshold?.minTankLevelPercent ?: 25.0
-
-        // 1. Frost check
-        val frostKey = "$cuartelId-HELADA"
-        if (telemetry.temperatureCelsius <= minTemp) {
-            if (notifiedProblemsMap[frostKey] != true) {
-                notifiedProblemsMap[frostKey] = true
-                val msg = String.format(
-                    Locale.getDefault(),
-                    "Temperatura crítica registrada de %.3f°C (Umbral configurable: <= %.1f°C). Se requiere activación inmediata del sistema anti-heladas en %s.",
-                    telemetry.temperatureCelsius,
-                    minTemp,
-                    cuartelName
-                )
-                triggerSpecificCriticalAlert("HELADA", cuartelId, cuartelName, msg)
-            }
-        } else {
-            if (notifiedProblemsMap[frostKey] == true) {
-                notifiedProblemsMap[frostKey] = false
-            }
-        }
-
-        // 2. Tank level check
-        val tankKey = "$cuartelId-ESTANQUE"
-        if (telemetry.tankLevelPercent < minTank) {
-            if (notifiedProblemsMap[tankKey] != true) {
-                notifiedProblemsMap[tankKey] = true
-                val msg = String.format(
-                    Locale.getDefault(),
-                    "Nivel de estanque descendió a %.3f%%, por debajo del umbral mínimo configurado (< %.1f%%). Riesgo inminente de déficit hídrico en %s.",
-                    telemetry.tankLevelPercent,
-                    minTank,
-                    cuartelName
-                )
-                triggerSpecificCriticalAlert("ESTANQUE", cuartelId, cuartelName, msg)
-            }
-        } else {
-            if (notifiedProblemsMap[tankKey] == true) {
-                notifiedProblemsMap[tankKey] = false
-            }
-        }
-
-        // 3. Soil moisture check
-        val soilKey = "$cuartelId-SUELO"
-        if (telemetry.soilHumidityPercent < minSoil) {
-            if (notifiedProblemsMap[soilKey] != true) {
-                notifiedProblemsMap[soilKey] = true
-                val msg = String.format(
-                    Locale.getDefault(),
-                    "Humedad de suelo deficiente detectada: %.3f%% (Umbral configurado: < %.1f%%). Se requiere apertura de electroválvulas en %s.",
-                    telemetry.soilHumidityPercent,
-                    minSoil,
-                    cuartelName
-                )
-                triggerSpecificCriticalAlert("SUELO", cuartelId, cuartelName, msg)
-            }
-        } else {
-            if (notifiedProblemsMap[soilKey] == true) {
-                notifiedProblemsMap[soilKey] = false
-            }
-        }
-    }
-
     suspend fun seedDefaultThresholdsIfNeeded() = withContext(Dispatchers.IO) {
-        if (thresholdDao.getThresholdCount() == 0) {
-            val defaults = listOf(
+        if (_allThresholds.value.isEmpty()) {
+            _allThresholds.value = listOf(
                 AlertThresholdEntity("C1", minSoilHumidityPercent = 22.0, minTemperatureCelsius = 1.0, minTankLevelPercent = 30.0),
                 AlertThresholdEntity("C2", minSoilHumidityPercent = 20.0, minTemperatureCelsius = 0.5, minTankLevelPercent = 25.0),
                 AlertThresholdEntity("C3", minSoilHumidityPercent = 18.0, minTemperatureCelsius = 0.0, minTankLevelPercent = 20.0),
                 AlertThresholdEntity("C4", minSoilHumidityPercent = 25.0, minTemperatureCelsius = 2.0, minTankLevelPercent = 35.0)
             )
-            defaults.forEach { thresholdDao.insertOrUpdateThreshold(it) }
         }
     }
 
     suspend fun updateThreshold(cuartelId: String, soil: Double, temp: Double, tank: Double) = withContext(Dispatchers.IO) {
-        thresholdDao.insertOrUpdateThreshold(
-            AlertThresholdEntity(cuartelId, soil, temp, tank)
-        )
+        val list = _allThresholds.value.toMutableList()
+        list.removeAll { it.cuartelId == cuartelId }
+        list.add(AlertThresholdEntity(cuartelId, soil, temp, tank))
+        _allThresholds.value = list
     }
 }

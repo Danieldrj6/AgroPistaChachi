@@ -208,7 +208,7 @@ fun ProfileScreen(viewModel: AgroAlertaViewModel) {
                             Column {
                                 Text(text = "Conectividad en Terreno", fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = if (isOnline) "Modo Online (Sincronización SCADA API)" else "Modo Offline (Caché Local Room)",
+                                    text = if (isOnline) "Modo Online (Sincronización Firestore Cloud)" else "Modo Offline (Caché Local Room)",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -254,10 +254,10 @@ fun ProfileScreen(viewModel: AgroAlertaViewModel) {
                     Text(
                         text = "• Organización: ASTI (N&A SPA)\n" +
                                 "• Cliente: Agrícola FRUTIS (Predio Buin)\n" +
-                                "• Plataforma Central: SCADA / Grafana (Santiago)\n" +
+                                "• Plataforma Central: SCADA / Firebase Cloud\n" +
                                 "• Arquitectura Móvil: MVVM + Jetpack Compose + Material Design 3\n" +
                                 "• Persistencia: Room Database (SQLite Offline Cache & Users)\n" +
-                                "• Integración: API REST Retrofit (Microservicios Spring Boot)\n" +
+                                "• Sincronización: Firebase Firestore Realtime Cloud\n" +
                                 "• Versión MVP: 1.0.0 (Release Build)",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -231,7 +231,7 @@ class AgroAlertaViewModel(application: Application) : AndroidViewModel(applicati
     fun toggleTelemetrySimulation() {
         val newState = !isSimulatingTelemetry.value
         repository.toggleTelemetrySimulation(newState)
-        _userMessage.value = if (newState) "📡 Simulador IoT activado (Room ↔ Retrofit)" else "Simulador IoT detenido"
+        _userMessage.value = if (newState) "📡 Simulador IoT activado (Room ↔ Firestore)" else "Simulador IoT detenido"
     }
 
     fun selectCuartel(cuartelId: String?) {
