@@ -239,36 +239,5 @@ fun SettingsScreen(viewModel: AgroAlertaViewModel) {
                 }
             }
         }
-
-        // System Architecture & ASTI Info
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Información del Sistema AgroAlerta", fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "• Organización: ASTI (N&A SPA)\n" +
-                                "• Cliente: Agrícola FRUTIS (Predio Buin)\n" +
-                                "• Plataforma Central: SCADA / Firebase Cloud\n" +
-                                "• Arquitectura Móvil: MVVM + Jetpack Compose + Material Design 3\n" +
-                                "• Base de Datos Cloud: Cloud Firestore (NoSQL)\n" +
-                                "• Conectividad Red: Retrofit (API REST Backend)\n" +
-                                "• Sincronización: Firebase Firestore Realtime Cloud\n" +
-                                "• Versión MVP: 3.0.0 (Cloud Firestore & Retrofit Build)",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 18.sp
-                    )
-                }
-            }
-        }
     }
 }

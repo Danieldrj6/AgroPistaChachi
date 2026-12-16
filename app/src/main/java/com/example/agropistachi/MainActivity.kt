@@ -2,11 +2,13 @@ package com.example.agropistachi
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -45,6 +47,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 
 import com.example.agropistachi.ui.AgroAlertaViewModel
 import com.example.agropistachi.ui.components.ConnectionPill
@@ -126,33 +132,58 @@ fun MainApp(viewModel: AgroAlertaViewModel) {
     }
 
     if (selectedCuartelId != null && !isAsti) {
+        BackHandler {
+            viewModel.selectCuartel(null)
+        }
         TelemetryDetailScreen(
             cuartelId = selectedCuartelId!!,
             viewModel = viewModel,
             onBack = { viewModel.selectCuartel(null) }
         )
     } else {
+        BackHandler(enabled = selectedTab > 0) {
+            coroutineScope.launch {
+                pagerState.animateScrollToPage(0)
+            }
+        }
         Scaffold(
             topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = "AgroAlerta",
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    actions = {
-                        ConnectionPill(
-                            isOnline = isOnline,
-                            isSyncing = isSyncing,
-                            modifier = Modifier.padding(end = 12.dp)
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color(0xFF1B5E20),
-                        titleContentColor = Color.White
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.pistachos),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
                     )
-                )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Color(0xFF1B3B1A).copy(alpha = 0.82f))
+                    )
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = "AgroAlerta",
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        },
+                        actions = {
+                            ConnectionPill(
+                                isOnline = isOnline,
+                                isSyncing = isSyncing,
+                                modifier = Modifier.padding(end = 12.dp)
+                            )
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = Color.White,
+                            actionIconContentColor = Color.White
+                        )
+                    )
+                }
             },
             bottomBar = {
                 NavigationBar {
@@ -233,6 +264,7 @@ fun MainApp(viewModel: AgroAlertaViewModel) {
         ) { innerPadding ->
             HorizontalPager(
                 state = pagerState,
+                key = { page -> page },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
